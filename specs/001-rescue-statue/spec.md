@@ -1,0 +1,243 @@
+# Feature Specification: Rescue Statue
+
+**Feature Branch**: `001-rescue-statue`
+
+**Created**: 2026-12-18
+
+**Status**: Draft
+
+**Input**: User description: "Rescue Statue, the whole v1 mod. Source of truth: docs/PRD.md (Status: Approved by the customer on 2026-12-18). A tree-of-life statue, made at the sculptor's table by an Artistic 7+ colonist for 500 stone, 500 silver and 50 jade, one per map, that teleports downed colonists, slaves and colony animals anywhere on the map to its base: automatically at 10% health or less (auto mode, with on/off toggles for slaves and colony animals), or any eligible downed pawn the player picks (manual mode, toggles ignored). It only moves them, never heals. 2 charges and a 3-day cooldown, charges return one at a time; three upgrades in order (500 silver, 200 gold, 200 jade), each hauled to the statue by a colonist, each adding +1 charge, taking half a day off the cooldown and changing the look (brown tree, silver tree, silver with gold lines, silver with gold lines and green swirls)."
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Saving a downed colonist automatically (Priority: P1)
+
+A player has built the Rescue Statue in their base and left it in auto mode. During a raid, a colonist goes down far out in a field and is close to death. Without the player doing anything, the statue spends a charge and the colonist appears next to the statue with a flash, and a message says who was saved. The colonist is exactly as hurt as before, still bleeding, and a doctor has to treat them.
+
+**Why this priority**: This is the heart of the mod: turning "someone went down way out in the open" into a recoverable moment. A statue that only does this is already worth building.
+
+**Independent Test**: Place a finished statue with charges available in auto mode, down a colonist far from it and bring their health to 10% or less, wait for the statue's next check, and confirm the colonist is now next to the statue, unhealed, with one charge spent and a message shown.
+
+**Acceptance Scenarios**:
+
+1. **Given** a finished statue in auto mode with at least one charge, **When** a colonist anywhere on the same map is downed with health at 10% or less, **Then** within a few seconds of game time the colonist is moved to a free spot next to the statue's base and the statue has one charge fewer.
+2. **Given** a downed colonist whose health is above 10%, **When** the statue is in auto mode, **Then** the statue does not rescue them, and does so as soon as their health falls to 10% or less while still downed (if a charge is left).
+3. **Given** a rescue has just happened, **When** the pawn arrives, **Then** a flash is shown where they appear and a message names the pawn who was saved.
+4. **Given** a rescued pawn had wounds, bleeding and blood loss before the rescue, **When** they arrive at the statue, **Then** their wounds, bleeding, blood loss, other conditions, needs and equipment are exactly the same as before, and they are still downed.
+5. **Given** the statue has no charges left, **When** a colonist goes down at 10% health or less, **Then** nothing happens until a charge comes back; if the colonist is still downed and eligible then, they are rescued.
+6. **Given** two or more eligible pawns are downed at 10% health or less at the same check, **When** the statue has fewer charges than there are pawns, **Then** the pawns with the lowest health are rescued first, one charge each, until the charges run out.
+
+---
+
+### User Story 2 - Picking who to rescue by hand (Priority: P1)
+
+The player switches the statue to manual mode. When someone goes down, the player clicks the statue, chooses its rescue ability and clicks the downed pawn anywhere on the map, whatever their health. The pawn is moved to the statue in the same way as an automatic rescue.
+
+**Why this priority**: Equally core in the approved PRD; it gives players control over when to spend scarce charges.
+
+**Independent Test**: Put the statue in manual mode with a charge, down a colonist at high health far away, use the rescue ability on them, and confirm they arrive next to the statue and a charge is spent. Confirm auto rescues do not happen in manual mode.
+
+**Acceptance Scenarios**:
+
+1. **Given** a statue in manual mode with at least one charge, **When** the player chooses the rescue ability and clicks a downed colonist, slave or colony animal anywhere on the map, **Then** that pawn is rescued whatever their health, and one charge is spent.
+2. **Given** a statue in manual mode, **When** an eligible pawn goes down at 10% health or less, **Then** the statue does not rescue them by itself.
+3. **Given** a statue with no charges, **When** the player looks at the rescue ability, **Then** it can't be used and says why (no charges, and how long until the next one).
+4. **Given** the player is choosing a target, **When** they point at a pawn that isn't eligible (standing up, a prisoner, guest, enemy, wild animal or corpse), **Then** that pawn can't be chosen.
+5. **Given** the statue is in manual mode, **When** the player clicks the mode toggle, **Then** it switches to auto mode (and back again on the next click), and the toggle shows which mode is active.
+
+---
+
+### User Story 3 - Who can and can't be saved, and the slave and animal toggles (Priority: P2)
+
+The statue only saves the colony's own people: colonists, slaves and colony animals. Two toggles on the statue let the player stop auto mode from spending charges on slaves or on colony animals. Manual mode ignores the toggles.
+
+**Why this priority**: Needed for the rules the customer approved, including her sign-off request for the toggles, but stories 1 and 2 already deliver value with colonists alone.
+
+**Independent Test**: With each pawn type downed at low health, check which ones auto mode rescues with each toggle on and off, and that manual mode can pick slaves and colony animals with both toggles off.
+
+**Acceptance Scenarios**:
+
+1. **Given** a new statue, **When** the player looks at its toggles, **Then** the slave toggle and the colony animal toggle are both on.
+2. **Given** auto mode with both toggles on, **When** a slave (Ideology) or a colony animal is downed at 10% health or less, **Then** they are rescued like a colonist.
+3. **Given** auto mode with the slave toggle off, **When** a slave is downed at 10% health or less, **Then** the statue does not rescue them, and still rescues colonists and (if that toggle is on) colony animals.
+4. **Given** auto mode with the colony animal toggle off, **When** a colony animal is downed at 10% health or less, **Then** the statue does not rescue it.
+5. **Given** both toggles are off, **When** a colonist is downed at 10% health or less in auto mode, **Then** the colonist is still rescued: colonists can't be toggled off.
+6. **Given** manual mode with both toggles off, **When** the player targets a downed slave or colony animal, **Then** the rescue works.
+7. **Given** a downed prisoner, guest, enemy, or wild animal on the map, **When** the statue is in either mode, **Then** it never rescues them and they can't be targeted.
+8. **Given** Ideology is not active, **When** the player looks at the statue, **Then** the slave toggle is not shown, and the statue works normally for colonists and colony animals.
+
+---
+
+### User Story 4 - Building the statue (Priority: P1)
+
+The player orders the statue at the sculptor's table, like other sculptures. Only a colonist with Artistic 7 or higher can make it, for 500 stone blocks of any kind, 500 silver and 50 jade. No research is needed. Once made, it is placed like any sculpture, and only one can stand on a map.
+
+**Why this priority**: Without it there is no statue in a normal game. It is listed after the rescue stories only because those are what the player cares about; it is part of the minimum product.
+
+**Independent Test**: Check the sculptor's table offers the statue with no research, with the listed cost and skill requirement; make one; place it; try to place a second on the same map.
+
+**Acceptance Scenarios**:
+
+1. **Given** a new colony with no research done and a sculptor's table, **When** the player opens the table's bills, **Then** the Rescue Statue can be ordered, costing 500 stone blocks (any kind), 500 silver and 50 jade.
+2. **Given** a bill for the statue, **When** only colonists with Artistic below 7 are available, **Then** none of them will make it; a colonist with Artistic 7 or higher will.
+3. **Given** a finished statue standing on a map, **When** the player tries to place another one (a new one or a stored one) on the same map, **Then** placement is refused with a message saying only one is allowed per map.
+4. **Given** a statue on one map, **When** the player places another statue on a different map (for example a second colony), **Then** it is allowed.
+5. **Given** the statue is placed, **When** it is first finished, **Then** it has its full 2 charges, is in auto mode, both toggles are on, and it shows the plain brown tree look.
+
+---
+
+### User Story 5 - Charges and recharging (Priority: P2)
+
+The statue has a small number of charges that come back slowly, one at a time. The player can see how many charges are left and how long until the next one.
+
+**Why this priority**: The limit that keeps raids dangerous; needed for balance, but rescues work without it being visible.
+
+**Independent Test**: Spend charges, advance game time, and confirm one charge returns per cooldown period up to the maximum, with the statue's info showing the count and time remaining.
+
+**Acceptance Scenarios**:
+
+1. **Given** a new (un-upgraded) statue, **When** the player selects it, **Then** it shows 2 of 2 charges and a 3-day cooldown.
+2. **Given** a statue below its maximum charges, **When** one full cooldown period of game time passes, **Then** exactly one charge comes back, and the next charge starts its own cooldown if still below the maximum.
+3. **Given** a statue at maximum charges, **When** time passes, **Then** nothing builds up: the cooldown only runs while the statue is below its maximum.
+4. **Given** a statue below maximum, **When** the player selects it, **Then** it shows the time left until the next charge.
+5. **Given** a statue with spent charges and partial recharge progress, **When** the game is saved and loaded, **Then** charges, recharge progress, mode, toggles and upgrade level are exactly as before.
+
+---
+
+### User Story 6 - Upgrading the statue (Priority: P2)
+
+The player can upgrade the statue three times, in order: silver, then gold, then jade. Choosing an upgrade asks colonists to haul the materials to the statue; when they've all been delivered, the upgrade is installed. Each upgrade adds a charge, shortens the cooldown by half a day and makes the tree fancier.
+
+**Why this priority**: The prestige side of the mod. The statue is fully useful without upgrades.
+
+**Independent Test**: Order each upgrade in turn, let colonists haul the materials, and confirm charges, cooldown and look change as in the table.
+
+**Acceptance Scenarios**:
+
+1. **Given** an un-upgraded statue, **When** the player selects it, **Then** only the silver upgrade (500 silver) is offered; gold and jade are not available yet.
+2. **Given** the player has ordered the silver upgrade, **When** colonists haul all 500 silver to the statue, **Then** the upgrade is installed: maximum charges become 3, the cooldown becomes 2½ days, and the statue looks like a plain silver tree.
+3. **Given** the silver upgrade is installed, **When** the player orders the gold upgrade (200 gold) and it is delivered, **Then** maximum charges become 4, the cooldown 2 days, and the look silver with gold lines.
+4. **Given** the gold upgrade is installed, **When** the player orders the jade upgrade (200 jade) and it is delivered, **Then** maximum charges become 5, the cooldown 1½ days, and the look silver with gold lines and green swirls. No further upgrade is offered.
+5. **Given** an upgrade is ordered but not all materials are delivered, **When** the player looks at the statue, **Then** it shows what is still needed, and the player can cancel the upgrade; materials already delivered are dropped next to the statue.
+6. **Given** an upgrade has just been installed, **When** the player checks the charges, **Then** the statue has gained one extra charge right away (as well as the higher maximum).
+7. **Given** the statue is in the middle of a recharge, **When** an upgrade with a shorter cooldown is installed, **Then** the time already passed is kept and counts towards the new, shorter cooldown.
+
+---
+
+### Edge Cases
+
+- **No free space around the base**: the pawn lands on the nearest free, standable spot to the statue. It never lands inside a wall, on an impassable tile or off the map. If no such spot can be found at all, the rescue doesn't happen and no charge is spent.
+- **Pawn is being carried** (by an enemy, a friendly or anyone else) or is inside something (a bed is fine; a transport pod, cryptosleep casket or caravan is not): only pawns lying on the map count. A pawn being carried is not eligible until they are put down. *(Flagged for the scenario review: see Assumptions.)*
+- **Pawn dies** before the statue's check: corpses are never rescued and no charge is spent.
+- **Pawn is already next to the statue**: they are still eligible (the rule is "downed and close to death"), but a pawn already within the statue's landing area is skipped by auto mode so it doesn't waste a charge moving them a step.
+- **Pawn in a medical bed** being treated: auto mode skips pawns lying in a bed, so it never drags a patient out of the hospital. Manual mode can still pick them.
+- **Same pawn twice**: a rescued pawn who is still at 10% health or less is next to the statue, so auto mode won't rescue them again (see above).
+- **Statue is unfinished, being moved or minified**: it rescues nobody and the cooldown doesn't run while it's packed up. Reinstalling it keeps its charges, upgrades, mode and toggles.
+- **Statue destroyed or deconstructed**: deconstructing returns materials the way any building does in the game, including the share of any installed upgrades' materials; a destroyed statue returns nothing extra. *(We decide; see Assumptions.)*
+- **Statue on a different map from the downed pawn**: no rescue. Each statue only covers its own map.
+- **Mental breaks**: a downed pawn having a mental state is still eligible if otherwise eligible; the rescue doesn't change their mental state.
+- **Mod added to an existing save**: works; the statue simply becomes available to build.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Building**
+
+- **FR-001**: The statue MUST be craftable at the sculptor's table with no research, by a colonist with Artistic 7 or higher, for 500 stone blocks (any kind), 500 silver and 50 jade.
+- **FR-002**: Only one statue MAY stand on each map. Placing a second one (new or reinstalled) on the same map MUST be refused with a clear message. Different maps each allow one.
+- **FR-003**: A newly finished statue MUST start with full charges (2), auto mode, both toggles on, and the brown tree look.
+
+**Eligibility**
+
+- **FR-004**: A pawn MUST be eligible for rescue only if it is downed, alive, lying on the statue's map (not carried or inside a container), and is a colonist, a slave of the colony, or an animal belonging to the colony.
+- **FR-005**: Prisoners, guests, enemies, wild animals, other factions' pawns and corpses MUST never be rescued or targetable.
+- **FR-006**: The slave toggle MUST only be shown when Ideology is active. With Ideology inactive, the statue MUST work normally.
+
+**Auto mode**
+
+- **FR-007**: In auto mode the statue MUST, at least every few seconds of game time, rescue each eligible pawn whose overall health is 10% or less, one charge each, lowest health first, while it has charges.
+- **FR-008**: In auto mode, slaves MUST be skipped when the slave toggle is off, and colony animals MUST be skipped when the animal toggle is off. Colonists MUST always be included.
+- **FR-009**: Auto mode MUST skip pawns already within the statue's landing area and pawns lying in a bed.
+
+**Manual mode**
+
+- **FR-010**: In manual mode the statue MUST offer a rescue ability that lets the player click any eligible pawn anywhere on the map, whatever their health and whatever the toggles say.
+- **FR-011**: In manual mode the statue MUST NOT rescue anyone by itself.
+- **FR-012**: When the statue has no charges, the rescue ability MUST be disabled and say why, including the time until the next charge.
+- **FR-013**: A toggle on the statue MUST switch between auto and manual mode and show the current mode.
+
+**The rescue**
+
+- **FR-014**: A rescue MUST move the pawn to a free, standable spot next to the statue's base, or the nearest such spot if the base is surrounded, and never into a wall, an impassable spot or off the map.
+- **FR-015**: A rescue MUST NOT change the pawn's health in any way: wounds, bleeding, blood loss, diseases and other conditions, needs, equipment and downed state stay as they were.
+- **FR-016**: Each rescue MUST show a flash where the pawn appears and a message naming the rescued pawn.
+- **FR-017**: A charge MUST be spent only when the pawn was actually moved.
+
+**Charges and cooldown**
+
+- **FR-018**: Charges and cooldown MUST follow this table:
+
+  | Stage | Max charges | Cooldown per charge |
+  |---|---|---|
+  | Built | 2 | 3 days |
+  | Silver upgrade | 3 | 2½ days |
+  | Gold upgrade | 4 | 2 days |
+  | Jade upgrade | 5 | 1½ days |
+
+- **FR-019**: Charges MUST come back one at a time, one per cooldown period of in-game time, and only while the statue is below its maximum.
+- **FR-020**: Selecting the statue MUST show current and maximum charges and, when below maximum, the time until the next charge.
+
+**Upgrades and looks**
+
+- **FR-021**: The statue MUST offer three upgrades, only in order: silver (500 silver), gold (200 gold), jade (200 jade).
+- **FR-022**: Ordering an upgrade MUST have colonists haul its materials to the statue; the upgrade MUST be installed only when all of them have been delivered. The player MUST be able to see what is still needed and to cancel; cancelling drops delivered materials next to the statue.
+- **FR-023**: Installing an upgrade MUST raise the maximum by one, add one charge right away, and switch to the shorter cooldown while keeping recharge time already passed.
+- **FR-024**: The statue MUST show a different look per stage: plain brown tree (built), plain silver tree (silver), silver with gold lines (gold), silver with gold lines and green swirls (jade).
+
+**Saving and loading**
+
+- **FR-025**: Charges, recharge progress, upgrade level, upgrade in progress (and materials delivered so far), mode and toggles MUST survive saving and loading, and minifying and reinstalling the statue.
+- **FR-026**: The mod MUST load with no errors or warnings in the dev console, with and without Ideology, and MUST work when added to an existing save.
+
+### Key Entities
+
+- **Rescue Statue**: a sculpture-like building, one per map. Holds its upgrade stage (built, silver, gold, jade), current charges, recharge progress, mode (auto or manual), slave toggle, animal toggle, and any upgrade in progress with the materials delivered so far. Its quality works like any sculpture's (beauty) and does not change charges or cooldown.
+- **Upgrade stage**: one of four, in order. Each sets the maximum charges, the cooldown per charge, the cost to reach it and the look.
+- **Eligible pawn**: a downed, living colonist, colony slave or colony animal lying on the statue's map.
+- **Rescue**: one move of one eligible pawn to the statue, costing one charge, with a flash and a message.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: The mod loads with zero errors and zero warnings in the dev console, with and without Ideology.
+- **SC-002**: In auto mode, an eligible pawn at 10% health or less is rescued within 5 seconds of game time (at normal speed) of meeting the conditions, whenever a charge is available, in 100% of test runs.
+- **SC-003**: In 100% of test runs, a rescued pawn's health conditions before and after the rescue are identical.
+- **SC-004**: Prisoners, guests, enemies and wild animals are rescued 0 times across all tests, in both modes.
+- **SC-005**: With a toggle off, auto mode rescues 0 pawns of that type; manual mode can still rescue them.
+- **SC-006**: Charges and cooldown match the table in FR-018 at every stage, and exactly one charge returns per cooldown period.
+- **SC-007**: A second statue can be placed on the same map 0 times.
+- **SC-008**: After a save and load, every piece of statue state listed in FR-025 is unchanged.
+- **SC-009**: The statue keeps the colony's frame rate steady: having it on the map with auto mode on causes no noticeable slowdown in a normal-size colony.
+
+## Assumptions
+
+These fill the gaps the PRD (section 9) left to us. Items marked **(scenario review)** are ones the customer should confirm when she reviews the scenarios.
+
+- **"10% health" (scenario review)**: we use the pawn's overall health percentage as the game itself calculates it (the same figure the game uses for "how close to death" across all body parts). A pawn dying mostly from blood loss can die before this figure reaches 10%; we keep the PRD's rule as written and raise this with the customer in the scenario review.
+- **Several pawns at once**: lowest overall health is rescued first (PRD's assumption).
+- **No free space**: nearest free, standable spot (PRD's assumption). If none at all, no rescue and no charge spent.
+- **Carried pawns (scenario review)**: a pawn being carried (for example by a kidnapper) is not on the ground and is not rescued until dropped. Rescuing pawns out of a kidnapper's arms would be a bigger feature.
+- **Pawns in beds and pawns already at the statue (scenario review)**: auto mode skips them so it never wastes a charge or pulls a patient out of the hospital. Manual mode can still pick pawns in beds.
+- **Upgrade grants a charge**: "+1 charge" means a higher maximum and one extra charge right away.
+- **Cooldown change on upgrade**: recharge time already passed carries over to the new, shorter cooldown.
+- **Refunds (we decide)**: deconstructing the statue returns materials at the game's normal deconstruction rate, counting installed upgrades' materials as part of its cost. A destroyed statue returns what any destroyed building does.
+- **Mod options**: none in v1. The numbers live in the mod's data files so they're easy to change later; we'll ask the customer only if she wants in-game options.
+- **"500 stone (any kind)"** means 500 stone blocks of one stone type, which affects the statue's beauty and hit points like other sculptures but not its look, which is set by the upgrade stage.
+- **Quality**: the statue gets a quality like any sculpture; it only affects beauty.
+- **Auto checks** happen every few seconds of game time rather than every moment, to keep the game fast. 5 seconds is the most a pawn waits.
+- **Days** are in-game days.
+- **Combat Extended**: to be checked during planning that "downed" and overall health behave the same there (PRD section 7). Not required for v1 to work.
+- **Art**: the four looks are original textures made for this mod.
+- **Dependencies**: Harmony is required; Ideology is optional; no other DLC needed.
