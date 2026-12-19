@@ -224,6 +224,6 @@ The developer should still confirm signatures when compiling.
   access inside `OnMain(...)`, following `_studio/templates/pickle-steps/README.md`. Test
   hooks are in contracts/test-hooks.md. The tests set state directly (put a statue on the
   map, down a pawn, set health, advance ticks) instead of waiting on raids.
-- **Fixture**: superseded 2026-12-18 by owner decision: no fixture save. A custom step
-  generates a fresh test map per scenario instead (Pickle's `@quickstart` tag needs the
-  RimWorks.Quickstarts mod, which isn't installed). See qa-report.md, "No fixture".
+- **Fixture**: superseded 2026-12-18 by owner decision (21:11): one master test save,
+  defined in code and built by the tests themselves (Pickle's `@quickstart` tag needs the
+  RimWorks.Quickstarts mod, which isn't installed). See qa-report.md, "Fixture: one master test save, built by the tests".

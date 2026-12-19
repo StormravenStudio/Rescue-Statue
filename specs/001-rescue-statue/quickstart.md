@@ -19,13 +19,14 @@ dotnet build E:/RimWorldDev/RescueStatue/Pickle/Steps/RescueStatueSteps.csproj  
 Expected: 0 errors, 0 warnings that matter. The post-build copy puts About, Assemblies,
 Defs, Languages, Textures and Pickle into `<Mods>/RescueStatue`.
 
-## No fixture (owner decision 2026-12-18)
+## One master test save (owner decision 2026-12-18 21:11)
 
-There is no fixture save. Each rescue scenario's Background generates a fresh 200×200 test
-game with a custom step (the dev-mode quick-test path), parks the starting colonists out of
-the way, clears the test area and places the statue. The steps spawn everything else
-(statue, colonists, prisoners, enemies, slaves). Details and the fallback if map generation
-can't work: qa-report.md, "No fixture".
+The test map is defined in code (`MasterMap`: fixed seed, 200x200, cleared test area, colonists
+parked drafted in a pen). The first scenario builds it once into `Pickle/Fixtures/rescue-statue-base.rws`
+with a fingerprint stamp; every scenario loads it and never saves over it. It is rebuilt only when
+the definition, game version or mod list changes, or it fails to load cleanly. The steps spawn
+everything else (statue, colonists, prisoners, enemies, slaves). Nothing to make by hand.
+Details and fallbacks: qa-report.md, "Fixture: one master test save, built by the tests".
 
 ## Run the tests
 
