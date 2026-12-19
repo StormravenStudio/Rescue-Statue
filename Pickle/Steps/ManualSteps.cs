@@ -251,7 +251,7 @@ namespace RescueStatue.Steps
             return label.Length >= parts[0].Length + parts[parts.Length - 1].Length;
         }
 
-        private static Gizmo FindButton(PickleContext ctx, Building_RescueStatue statue, string button)
+        internal static Gizmo FindButton(PickleContext ctx, Building_RescueStatue statue, string button)
         {
             string key = KeyFor(ctx, button);
             return statue.GetGizmos().FirstOrDefault(g => g is Command c && c.defaultLabel != null && LabelMatchesKey(c.defaultLabel, key));

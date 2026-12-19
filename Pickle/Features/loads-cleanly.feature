@@ -29,6 +29,7 @@ Feature: Rescue Statue loads cleanly
   Scenario: the statue and its bill exist as defs
     Then def "RescueStatue" exists
     And def "Make_RescueStatue" exists
+    And def "RescueStatue_HaulUpgradeMaterials" exists
 
   @smoke
   Scenario: the four stage looks have textures

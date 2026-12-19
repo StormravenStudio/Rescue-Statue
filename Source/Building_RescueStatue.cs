@@ -20,7 +20,7 @@ namespace RescueStatue
     /// toggles, upgrade in progress and delivered materials) and saves it in ExposeData.
     /// All numbers come from the def's <see cref="RescueStatueExtension"/>.
     /// </summary>
-    public class Building_RescueStatue : Building_Art, IThingHolder
+    public class Building_RescueStatue : Building_Art, IThingHolder, INotifyHauledTo
     {
         private int stage;
         private int charges;
@@ -252,6 +252,30 @@ namespace RescueStatue
                 toggleAction = () => rescueAnimals = !rescueAnimals,
             };
 
+            if (pendingStage == -1 && stage < LastStage)
+            {
+                RescueStatueStage next = Ext.stages[stage + 1];
+                string cost = CostText(next);
+                yield return new Command_Action
+                {
+                    defaultLabel = "RescueStatue_Command_Upgrade".Translate(next.labelKey.Translate(), cost),
+                    defaultDesc = "RescueStatue_Command_UpgradeDesc".Translate(next.labelKey.Translate(), cost),
+                    icon = RescueStatueTex.Upgrade,
+                    action = OrderUpgrade,
+                };
+            }
+
+            if (pendingStage != -1)
+            {
+                yield return new Command_Action
+                {
+                    defaultLabel = "RescueStatue_Command_CancelUpgrade".Translate(),
+                    defaultDesc = "RescueStatue_Command_CancelUpgradeDesc".Translate(),
+                    icon = RescueStatueTex.CancelUpgrade,
+                    action = CancelUpgrade,
+                };
+            }
+
             if (Prefs.DevMode)
             {
                 yield return new Command_Action
@@ -285,6 +309,12 @@ namespace RescueStatue
                 ? "RescueStatue_Inspect_NextCharge".Translate(TicksToNextCharge.ToStringTicksToPeriod()).ToString()
                 : "RescueStatue_Inspect_Cooldown".Translate(CooldownTicks.ToStringTicksToPeriod()).ToString());
             lines.Add("RescueStatue_Inspect_Mode".Translate(ModeLabel(mode)).ToString());
+            RescueStatueStage pending = PendingStageDef;
+            if (pending != null)
+            {
+                lines.Add("RescueStatue_Inspect_UpgradeNeeds".Translate(pending.labelKey.Translate(), StillNeededText(pending)).ToString());
+            }
+
             return string.Join("\n", lines);
         }
 
@@ -295,6 +325,7 @@ namespace RescueStatue
         public override void TickRare()
         {
             base.TickRare();
+            TryInstallUpgrade();
             TickRecharge();
             DoAutoCheck();
         }
@@ -347,6 +378,263 @@ namespace RescueStatue
         public void GetChildHolders(List<IThingHolder> outChildren)
         {
             ThingOwnerUtility.AppendThingHoldersFromThings(outChildren, GetDirectlyHeldThings());
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Upgrades (FR-021 to FR-024, research R9)
+        // ---------------------------------------------------------------------------------
+
+        /// <summary>Orders the next upgrade. Does nothing if one is pending already or there is none left.</summary>
+        public void OrderUpgrade()
+        {
+            if (pendingStage != -1 || stage >= LastStage)
+            {
+                return;
+            }
+
+            pendingStage = stage + 1;
+        }
+
+        /// <summary>Cancels the pending upgrade and drops what was delivered next to the statue.</summary>
+        public void CancelUpgrade()
+        {
+            if (pendingStage == -1)
+            {
+                return;
+            }
+
+            DropDeliveredMaterials();
+            pendingStage = -1;
+        }
+
+        /// <summary>The stage table row of the pending upgrade, or null if none is pending.</summary>
+        public RescueStatueStage PendingStageDef
+        {
+            get
+            {
+                RescueStatueExtension ext = Ext;
+                if (pendingStage < 0 || ext?.stages == null || pendingStage >= ext.stages.Count)
+                {
+                    return null;
+                }
+
+                return ext.stages[pendingStage];
+            }
+        }
+
+        /// <summary>How much of this material the pending upgrade still needs (0 if none is pending).</summary>
+        public int StillNeeded(ThingDef thingDef)
+        {
+            RescueStatueStage pending = PendingStageDef;
+            if (pending?.upgradeCost == null || thingDef == null)
+            {
+                return 0;
+            }
+
+            int needed = 0;
+            foreach (ThingDefCountClass cost in pending.upgradeCost)
+            {
+                if (cost.thingDef == thingDef)
+                {
+                    needed += cost.count;
+                }
+            }
+
+            int left = needed - innerContainer.TotalStackCountOfDef(thingDef);
+            return left < 0 ? 0 : left;
+        }
+
+        /// <summary>The materials of the pending upgrade that are not fully delivered yet.</summary>
+        public IEnumerable<ThingDef> StillNeededDefs()
+        {
+            RescueStatueStage pending = PendingStageDef;
+            if (pending?.upgradeCost == null)
+            {
+                yield break;
+            }
+
+            foreach (ThingDefCountClass cost in pending.upgradeCost)
+            {
+                if (cost.thingDef != null && StillNeeded(cost.thingDef) > 0)
+                {
+                    yield return cost.thingDef;
+                }
+            }
+        }
+
+        /// <summary>"500 silver": the whole cost of a stage.</summary>
+        private static string CostText(RescueStatueStage st)
+        {
+            var parts = new List<string>();
+            if (st?.upgradeCost != null)
+            {
+                foreach (ThingDefCountClass cost in st.upgradeCost)
+                {
+                    parts.Add(cost.count + " " + cost.thingDef.label);
+                }
+            }
+
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>"320 silver": what the given pending stage still needs.</summary>
+        private string StillNeededText(RescueStatueStage st)
+        {
+            var parts = new List<string>();
+            if (st?.upgradeCost != null)
+            {
+                foreach (ThingDefCountClass cost in st.upgradeCost)
+                {
+                    int left = StillNeeded(cost.thingDef);
+                    if (left > 0)
+                    {
+                        parts.Add(left + " " + cost.thingDef.label);
+                    }
+                }
+            }
+
+            return string.Join(", ", parts);
+        }
+
+        public void Notify_HauledTo(Pawn hauler, Thing thing, int count)
+        {
+            TryInstallUpgrade();
+        }
+
+        /// <summary>
+        /// Installs the pending upgrade once every cost line is fully delivered: the materials are
+        /// used up, the stage goes up, one charge is added now and the recharge progress carries over.
+        /// </summary>
+        public bool TryInstallUpgrade()
+        {
+            RescueStatueStage pending = PendingStageDef;
+            if (pending?.upgradeCost == null)
+            {
+                return false;
+            }
+
+            foreach (ThingDefCountClass cost in pending.upgradeCost)
+            {
+                if (StillNeeded(cost.thingDef) > 0)
+                {
+                    return false;
+                }
+            }
+
+            innerContainer.ClearAndDestroyContents();
+            stage = pendingStage;
+            pendingStage = -1;
+            charges = Mathf.Min(charges + 1, MaxCharges);
+            if (charges >= MaxCharges)
+            {
+                rechargeTicks = 0;
+            }
+
+            if (Spawned)
+            {
+                DirtyMapMesh(Map);
+                Messages.Message("RescueStatue_UpgradeInstalled".Translate(pending.labelKey.Translate()), new LookTargets(this), MessageTypeDefOf.PositiveEvent);
+            }
+
+            return true;
+        }
+
+        private void DropDeliveredMaterials()
+        {
+            if (innerContainer.Count > 0 && Spawned)
+            {
+                innerContainer.TryDropAll(Position, Map, ThingPlaceMode.Near);
+            }
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Look per stage (research R8)
+        // ---------------------------------------------------------------------------------
+
+        private Graphic[] stageGraphics;
+
+        public override Graphic Graphic
+        {
+            get
+            {
+                RescueStatueExtension ext = Ext;
+                if (ext?.stages == null || ext.stages.Count == 0)
+                {
+                    return base.Graphic;
+                }
+
+                if (stageGraphics == null || stageGraphics.Length != ext.stages.Count)
+                {
+                    stageGraphics = new Graphic[ext.stages.Count];
+                }
+
+                int index = ClampStage(stage, ext);
+                if (stageGraphics[index] == null)
+                {
+                    string path = ext.stages[index].texPath;
+                    if (path.NullOrEmpty())
+                    {
+                        return base.Graphic;
+                    }
+
+                    stageGraphics[index] = GraphicDatabase.Get<Graphic_Single>(path, ShaderDatabase.Cutout, def.graphicData.drawSize, Color.white);
+                }
+
+                return stageGraphics[index];
+            }
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Destroy / deconstruct (FR-022)
+        // ---------------------------------------------------------------------------------
+
+        public override void Destroy(DestroyMode mode = DestroyMode.Vanish)
+        {
+            // Done before the base call, while the map and position still exist. Packing the statue
+            // up despawns it without destroying it, so its container stays inside.
+            if (Spawned)
+            {
+                Map map = Map;
+                IntVec3 cell = Position;
+                DropDeliveredMaterials();
+
+                if (mode == DestroyMode.Deconstruct)
+                {
+                    DropInstalledUpgradeRefund(map, cell);
+                }
+            }
+
+            base.Destroy(mode);
+        }
+
+        private void DropInstalledUpgradeRefund(Map map, IntVec3 cell)
+        {
+            RescueStatueExtension ext = Ext;
+            if (ext?.stages == null)
+            {
+                return;
+            }
+
+            int last = ClampStage(stage, ext);
+            for (int i = 1; i <= last; i++)
+            {
+                if (ext.stages[i].upgradeCost == null)
+                {
+                    continue;
+                }
+
+                foreach (ThingDefCountClass cost in ext.stages[i].upgradeCost)
+                {
+                    int amount = GenMath.RoundRandom(cost.count * def.resourcesFractionWhenDeconstructed);
+                    while (amount > 0)
+                    {
+                        Thing refund = ThingMaker.MakeThing(cost.thingDef);
+                        refund.stackCount = Mathf.Min(amount, cost.thingDef.stackLimit);
+                        amount -= refund.stackCount;
+                        GenPlace.TryPlaceThing(refund, cell, map, ThingPlaceMode.Near);
+                    }
+                }
+            }
         }
 
         // ---------------------------------------------------------------------------------

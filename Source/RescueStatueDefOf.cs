@@ -5,7 +5,7 @@ namespace RescueStatue
 {
     /// <summary>
     /// References to this mod's own defs. No vanilla or DLC defs here.
-    /// The hauling WorkGiverDef is added together with the def itself (task T046).
+    /// The hauling WorkGiverDef is looked up by its class, not through this list.
     /// </summary>
     [DefOf]
     public static class RescueStatueDefOf
