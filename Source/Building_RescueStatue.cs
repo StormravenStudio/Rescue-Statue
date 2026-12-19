@@ -312,7 +312,11 @@ namespace RescueStatue
             RescueStatueStage pending = PendingStageDef;
             if (pending != null)
             {
-                lines.Add("RescueStatue_Inspect_UpgradeNeeds".Translate(pending.labelKey.Translate(), StillNeededText(pending)).ToString());
+                // Filled in by hand: the formatted Translate(args) overload capitalises the first letter
+                // after a colon, which would turn the contract's "still needs" into "Still needs".
+                lines.Add("RescueStatue_Inspect_UpgradeNeeds".Translate().ToString()
+                    .Replace("{0}", pending.labelKey.Translate().ToString())
+                    .Replace("{1}", StillNeededText(pending)));
             }
 
             return string.Join("\n", lines);
