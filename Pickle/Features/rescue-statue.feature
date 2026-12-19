@@ -174,8 +174,8 @@ Feature: Rescue Statue
   # =============================================================================================
   # User Story 1, change request C2 - the adjustable auto threshold (US1-8, US1-9, US1-10, FR-027)
   # The window's Cancel / OK is a screen; scenarios drive the statue's AutoThreshold property (the
-  # same one the window's OK writes). The window itself is in the @wip scenario at the end of this
-  # block and in manual check M12. Filter: -Filter c2
+  # same one the window's OK writes). The window itself is driven by the last scenario of this
+  # block, and looked at by hand in manual check M12. Filter: -Filter "@c2"
   # =============================================================================================
 
   @us1 @c2 @master-save
