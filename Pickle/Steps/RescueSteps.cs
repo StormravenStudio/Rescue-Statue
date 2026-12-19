@@ -113,11 +113,38 @@ namespace RescueStatue.Steps
         public Task DownedPawnBleedingSlowly(PickleContext ctx, string type, string name, int cells, int percent)
             => MakeDownedPawn(ctx, type, name, cells, percent, TestBleeding.Slowly);
 
-        [Given("a downed {word} {string} lies {int} cells east of the statue with {int}% health, bleeding and with blood loss", TimeoutSeconds = 30)]
-        public Task DownedPawnWithBloodLoss(PickleContext ctx, string type, string name, int cells, int percent)
-            => MakeDownedPawn(ctx, type, name, cells, percent, TestBleeding.WithBloodLoss);
+        // Below 10%: the helper can't reach exact values under about 8.3%, so these steps accept any
+        // value under 10% (aiming at the top of that range so chains of "lower than" fit).
 
-        private static async Task MakeDownedPawn(PickleContext ctx, string type, string name, int cells, int percent, TestBleeding bleeding)
+        [Given("a downed {word} {string} lies {int} cells east of the statue with health below 10%", TimeoutSeconds = 30)]
+        public Task DownedPawnBelowTen(PickleContext ctx, string type, string name, int cells)
+            => MakeDownedPawn(ctx, type, name, cells, null, (pawn, c) => TestPawns.MakeDownedBelowTen(c, pawn, TestBleeding.None, null, null));
+
+        [Given("a downed {word} {string} lies {int} cells east of the statue with health below 10%, lower than {string}", TimeoutSeconds = 30)]
+        public Task DownedPawnBelowTenLower(PickleContext ctx, string type, string name, int cells, string other)
+            => MakeDownedPawn(ctx, type, name, cells, null, (pawn, c) =>
+            {
+                TestPawn reference = RequirePawn(c, other);
+                c.Require(reference.Pawn != null && !reference.Pawn.Dead, $"\"{other}\" must be alive to compare health with");
+                TestPawns.MakeDownedBelowTen(c, pawn, TestBleeding.None, reference.Pawn, other);
+            });
+
+        [Given("a downed {word} {string} lies {int} cells east of the statue with health below 10%, bleeding and with blood loss", TimeoutSeconds = 30)]
+        public Task DownedPawnBelowTenWithBloodLoss(PickleContext ctx, string type, string name, int cells)
+            => MakeDownedPawn(ctx, type, name, cells, null, (pawn, c) => TestPawns.MakeDownedBelowTen(c, pawn, TestBleeding.WithBloodLoss, null, null));
+
+        [Given("a downed {word} {string} has collapsed on a {string} {int} cells east of the statue with health below 10%", TimeoutSeconds = 30)]
+        public Task DownedPawnCollapsedOn(PickleContext ctx, string type, string name, string furniture, int cells)
+            => MakeDownedPawn(ctx, type, name, cells, furniture, (pawn, c) => TestPawns.MakeDownedBelowTen(c, pawn, TestBleeding.None, null, null));
+
+        [Given("a downed {word} {string} lies in a {string} {int} cells east of the statue with health below 10%", TimeoutSeconds = 30)]
+        public Task DownedPawnLiesIn(PickleContext ctx, string type, string name, string furniture, int cells)
+            => MakeDownedPawn(ctx, type, name, cells, furniture, (pawn, c) => TestPawns.MakeDownedBelowTen(c, pawn, TestBleeding.None, null, null), inBed: true);
+
+        private static Task MakeDownedPawn(PickleContext ctx, string type, string name, int cells, int percent, TestBleeding bleeding)
+            => MakeDownedPawn(ctx, type, name, cells, null, (pawn, c) => TestPawns.MakeDowned(c, pawn, percent, bleeding));
+
+        private static async Task MakeDownedPawn(PickleContext ctx, string type, string name, int cells, string furniture, Action<Pawn, PickleContext> makeDowned, bool inBed = false)
         {
             string report = await OnMain(() =>
             {
@@ -128,7 +155,27 @@ namespace RescueStatue.Steps
 
                 IntVec3 cell = CellEastOfStatue(ctx, statue, cells);
                 Pawn pawn = TestPawns.Spawn(ctx, type, map, cell);
-                TestPawns.MakeDowned(ctx, pawn, percent, bleeding);
+                if (furniture != null)
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(furniture);
+                    ctx.Require(def != null && typeof(Building_Bed).IsAssignableFrom(def.thingClass), $"\"{furniture}\" is not a bed def");
+                    Thing bed = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+                    GenSpawn.Spawn(bed, cell, map, Rot4.North);
+                    ctx.Require(bed.Spawned, $"the {furniture} could not be placed at {DescribeCell(cell)}");
+                }
+
+                makeDowned(pawn, ctx);
+                if (inBed)
+                {
+                    // Lying in the bed rather than on the ground beside it.
+                    if (pawn.jobs != null)
+                    {
+                        pawn.jobs.posture = PawnPosture.LayingInBed;
+                    }
+
+                    ctx.Require(RestUtility.CurrentBed(pawn) != null, $"{DescribePawn(pawn)} is not in the {furniture} (CurrentBed is null)");
+                }
+
                 ctx.Require(pawn.Spawned && pawn.Position == cell, $"{DescribePawn(pawn)} is no longer at {DescribeCell(cell)} after being downed");
 
                 state.Pawns[name] = new TestPawn { Name = name, Pawn = pawn, Id = pawn.thingIDNumber, Origin = pawn.Position };
@@ -168,6 +215,21 @@ namespace RescueStatue.Steps
                 float before = TestPawns.Health(pawn);
                 ctx.Require(percent / 100f < before, $"\"{name}\" is at {before:P1}, so health can't drop to {percent}%");
                 TestPawns.BringHealthTo(ctx, pawn, percent);
+                ctx.Require(pawn.Downed, $"\"{name}\" is no longer downed: {DescribePawn(pawn)}");
+                Log.Message($"{LogPrefix}\"{name}\" health {before:P1} -> {TestPawns.Health(pawn):P1}");
+            });
+        }
+
+        [When("the health of {string} drops below 10%", TimeoutSeconds = 30)]
+        public Task HealthDropsBelowTen(PickleContext ctx, string name)
+        {
+            return OnMain(() =>
+            {
+                Pawn pawn = RequirePawn(ctx, name).Pawn;
+                ctx.Require(!pawn.Dead && pawn.Spawned, $"\"{name}\" must be alive and on the map: {DescribePawn(pawn)}");
+                float before = TestPawns.Health(pawn);
+                ctx.Require(before >= 0.10f, $"\"{name}\" is already below 10% ({before:P1})");
+                TestPawns.BringHealthBelowTen(ctx, pawn, null, null);
                 ctx.Require(pawn.Downed, $"\"{name}\" is no longer downed: {DescribePawn(pawn)}");
                 Log.Message($"{LogPrefix}\"{name}\" health {before:P1} -> {TestPawns.Health(pawn):P1}");
             });

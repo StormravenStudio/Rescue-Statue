@@ -110,14 +110,18 @@ Steps:
 - `Ideology is active` / `Ideology is not active`: setup error (`ctx.Require`) if wrong.
 
 **Making pawns** (the steps keep the test name; it isn't set on the pawn)
-- `a downed {word} {string} lies {int} cells east of the statue with {int}% health`. Types: `colonist`, `slave`, `colony-animal`, `prisoner`, `guest` (non-hostile visitor), `enemy`, `wild-animal`. Downed, alive, not bleeding. `SummaryHealthPercent` at most X% and no more than 1.5 points below (US1-6 depends on the order). Something like anaesthetic may keep a high-health pawn downed.
-- `… with {int}% health and bleeding out in under 2 hours`: assert bleeding and `TicksUntilDeathDueToBloodLoss < 5000`.
-- `… with {int}% health and bleeding slowly, more than 4 hours from death`: more than 10000 ticks left.
-- `… with {int}% health, bleeding and with blood loss`: untreated bleeding wound plus `BloodLoss`.
-- `a downed {word} {string} has collapsed on a {string} {int} cells east of the statue with {int}% health`: spawn that bed def (default material, ours); pawn lies on its cell, not in it.
-- `a downed {word} {string} lies in a {string} {int} cells east of the statue with {int}% health`: pawn actually in the bed (`CurrentBed` not null).
+
+Health wording changed on 2026-12-18 23:13 (owner decision, see "Health in tests" below). Types for all of these: `colonist`, `slave`, `colony-animal`, `prisoner`, `guest` (non-hostile visitor), `enemy`, `wild-animal`. Downed, alive.
+- `a downed {word} {string} lies {int} cells east of the statue with {int}% health`: **only for 10% or more** (the scenarios use 10, 30, 40, 50, 60). Not bleeding. `SummaryHealthPercent` at most X% and no more than 1.5 points below. Something like anaesthetic may keep a high-health pawn downed.
+- `a downed {word} {string} lies {int} cells east of the statue with health below 10%`: NEW. Any health strictly under 10%. Lower the pawn until `SummaryHealthPercent` < 0.10; no exact value. Suggested: aim just under the line (about 9.5%), which the helper reaches; the lowest it can reach (about 8.3%) is only needed for "lower than" chains. Fail (setup error) only if the pawn can't get under 10%.
+- `a downed {word} {string} lies {int} cells east of the statue with health below 10%, lower than {string}`: NEW. Same, and the pawn's health must be clearly lower than the named pawn's (already placed): `<` the other's `SummaryHealthPercent` by at least 0.5 percentage points (0.005), and still < 10%. Setup error if the named pawn doesn't exist or the helper can't get the margin. Chains: a pawn may name a pawn that itself used "lower than". Because the floor is about 8.3%, the first pawn of a chain should land high under 10% (about 9.5 to 9.9%) so a 3-pawn chain still fits (about 9.7, 9.0, 8.4).
+- `… with {int}% health and bleeding out in under 2 hours`: assert bleeding and `TicksUntilDeathDueToBloodLoss < 5000`. (Health stays above 10%: US1-7 uses 40%.)
+- `… with {int}% health and bleeding slowly, more than 4 hours from death`: more than 10000 ticks left. (US1-2 uses 40%.)
+- `… with health below 10%, bleeding and with blood loss`: CHANGED from `with {int}% health, bleeding and with blood loss` (only US1-4 used it, at 8%). Untreated bleeding wound plus `BloodLoss`, health under 10%.
+- `a downed {word} {string} has collapsed on a {string} {int} cells east of the statue with health below 10%`: CHANGED from `… with {int}% health` (all uses were under 10%). Spawn that bed def (default material, ours); pawn lies on its cell, not in it.
+- `a downed {word} {string} lies in a {string} {int} cells east of the statue with health below 10%`: CHANGED the same way. Pawn actually in the bed (`CurrentBed` not null).
 - `a new colonist {string} stands {int} cells east of the statue`; `a new colonist {string} with Artistic {int} stands {int} cells east of the statue` (not incapable of Artistic).
-- `the health of {string} drops to {int}%`, `{string} dies` (corpse stays), `{string} picks up {string}`, `{string} puts {string} down`.
+- `the health of {string} drops below 10%` (NEW; the one use, US1-2, went from "drops to 9%"): lower the pawn to any value under 10%, setup error if it is already under 10% or can't get there. `the health of {string} drops to {int}%` may stay for targets of 10% or more but no scenario uses it now. `{string} dies` (corpse stays), `{string} picks up {string}`, `{string} puts {string} down`.
 - `every cell touching the statue has a standing colony animal on it`, `walls fill every cell touching the statue`, `walls fill every cell touching the statue except \({int}, {int}\)`.
 
 **Pawn checks**
@@ -203,6 +207,17 @@ Owner decision (2026-12-18 21:11, refines the 20:40 "no hand-made fixture" note)
 10. **M10** Add the mod to an existing save: loads without errors, and the statue can be ordered.
 11. **M11** Mod list Harmony + Core + Rescue Statue (no Ideology). Start a colony, spawn a statue in dev mode. It has no "Rescue slaves" button but does have "Rescue animals". Down a colonist and a colony animal far away at 5% health: in auto mode both are moved next to the statue and 2 charges are spent.
 12. **M12** Same mod list: after the game starts and after a colony loads, the dev console shows no errors, and no warnings mentioning Rescue Statue (other warnings: note them, don't fail).
+
+## Health in tests (owner decision 2026-12-18 23:13)
+
+The test helper can't push a pawn below about 8.3% health (all limbs gone, vital parts untouchable), so exact targets of 8, 7, 6, 5 or 4% failed in setup. The rule is unchanged ("10% or less is rescued, above is not"); only how the tests ask for health changed.
+
+- Under 10%: the scenarios say "with health below 10%" (any value under 10%) and never an exact number. Scenarios where the number was incidental use only this.
+- Comparing pawns: "..., lower than "X"" (clearly lower than X, both under 10%); the Then steps assert the order only. Scenarios that use it: US1-6 (Ana, then Cal lower than Ana, then Bea lower than Cal; Bea and Cal rescued, Ana not), US3-3 (Rex, then Ana lower than Rex, then the slave Sol lower than Ana, so a wrongly rescued slave would take a charge first), US3-4 (Ana, then the animal Rex lower than Ana, same idea). In all three the pawn that must be skipped or left is placed at the order position it had before (US1-6 Ana highest; US3-3 and US3-4 the skipped pawn lowest), so the order the tests rely on is the same as before.
+- Kept exactly as they were: 10% (US1-1 exactly 10%), 30% (US1-2), 40% (US1-2 bleeding slowly, US1-7), 60% (US2-1, US2-3), 50% (US2-4, in this file).
+- Both sides of the line are still covered: 10% and 30% to 60% stay exact, everything below goes through "below 10%".
+- No scenario needs equal health (no ties); no "same health as" step was added. The 2-tile edge scenario puts three pawns at "below 10%" and asserts only on distance.
+- Dropped precision, stated plainly: a bug that treats, say, "9.0% or less" as the line (instead of "10% or less") would no longer be caught between 9.0% and 10% by a below-10% scenario. The exactly-10% scenario still catches a line set below 10%, and the above-10% scenarios catch a line set above it.
 
 ## Spec questions and the choices made
 

@@ -34,6 +34,10 @@ The customer reviewed the plain-language list of what the mod will do and confir
 
 - Q: FR-026 and SC-001 say "no errors or warnings". Does a warning RimWorld or a DLC logs on its own count (for example Ideology's "A hidden ritual precept was missing, adding: Funeral (no corpse)" when loading the test save)? → A: No. These requirements are about Rescue Statue. Any error fails, and so does any warning whose message or stack trace involves Rescue Statue (its code, defs, package ID or files). Other vanilla and DLC warnings are ignored but listed in the test report. Details: qa-report.md, "Log rule".
 
+### Owner decision 2026-12-18 23:13 (testing)
+
+- Q: The test helper can't bring a pawn below about 8.3% health (all limbs gone, vital parts can't be removed), so tests that ask for exactly 8%, 7%, 6%, 5% or 4% fail in setup. What do the tests check instead? → A: The rule is still "10% health or less is rescued, above is not"; nothing in the requirements changes. Tests for "below the line" use any value under 10% that the helper reaches (about 8.3% at the lowest), with no exact targets. Scenarios that compare pawns (lowest health first, US1 scenario 6) use relative health: one pawn clearly lower than another, both under 10%, and assert on the order, not the numbers. The scenarios for exactly 10% and above 10% (30%, 40%, 50%, 60%) keep their exact numbers. This is not a weakening: both sides of the 10% line are still tested. Details: qa-report.md, "Health in tests".
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Saving a downed colonist automatically (Priority: P1)

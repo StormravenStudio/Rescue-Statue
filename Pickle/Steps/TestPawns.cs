@@ -142,8 +142,18 @@ namespace RescueStatue.Steps
         /// in [percent - 1.5, percent]. Fails the setup (ctx.Require) when that can't be done.
         /// </summary>
         public static void MakeDowned(PickleContext ctx, Pawn pawn, int percent, TestBleeding bleeding)
+            => MakeDowned(ctx, pawn, bleeding, () =>
+            {
+                ctx.Require(percent > 0 && percent <= 100, $"health {percent}% is not between 1 and 100");
+                BringHealthTo(ctx, pawn, percent);
+            });
+
+        /// <summary>Same, but with health below 10% (optionally 0.5 points under a reference pawn).</summary>
+        public static void MakeDownedBelowTen(PickleContext ctx, Pawn pawn, TestBleeding bleeding, Pawn reference, string referenceName)
+            => MakeDowned(ctx, pawn, bleeding, () => BringHealthBelowTen(ctx, pawn, reference, referenceName));
+
+        private static void MakeDowned(PickleContext ctx, Pawn pawn, TestBleeding bleeding, Action lowerHealth)
         {
-            ctx.Require(percent > 0 && percent <= 100, $"health {percent}% is not between 1 and 100");
             ClearInjuries(pawn);
             AddAnesthetic(pawn);
 
@@ -162,7 +172,7 @@ namespace RescueStatue.Steps
                     break;
             }
 
-            BringHealthTo(ctx, pawn, percent);
+            lowerHealth();
 
             ctx.Require(!pawn.Dead, $"the test pawn died while being set up: {DescribeHediffs(pawn)}");
             ctx.Require(pawn.Downed, $"{DescribePawn(pawn)} is not downed after setup: {DescribeHediffs(pawn)}");
@@ -195,15 +205,43 @@ namespace RescueStatue.Steps
         {
             float target = percent / 100f;
             float lower = target - HealthWindow;
+            BringHealthToRange(ctx, pawn, target, lower, lower, $"{percent}%");
+        }
+
+        /// <summary>Lowest health the "below 10%" steps accept (the helper's floor is about 8.3%).</summary>
+        private const float BelowTenFloor = 0.05f;
+
+        /// <summary>
+        /// Brings health below 10%, aiming at the top of the range (about 9.7 to 9.9%). When
+        /// <paramref name="reference"/> is given, ends at least 0.5 percentage points below that
+        /// pawn's current health. Fails the setup when it can't.
+        /// </summary>
+        public static void BringHealthBelowTen(PickleContext ctx, Pawn pawn, Pawn reference, string referenceName)
+        {
+            float target = 0.0995f;
+            if (reference != null)
+            {
+                float refHealth = Health(reference);
+                target = Math.Min(target, refHealth - 0.0052f);
+                ctx.Require(target > BelowTenFloor, $"\"{referenceName}\" is at {refHealth:P2}, too low to put another pawn 0.5 percentage points below");
+            }
+
+            float aim = Math.Max(BelowTenFloor, target - 0.002f);
+            BringHealthToRange(ctx, pawn, target, Math.Max(BelowTenFloor, target - HealthWindow), aim,
+                reference != null ? $"below 10% and 0.5 points lower than \"{referenceName}\" ({Health(reference):P2})" : "below 10%");
+        }
+
+        private static void BringHealthToRange(PickleContext ctx, Pawn pawn, float target, float lower, float aim, string label)
+        {
             float start = Health(pawn);
             if (start <= target)
             {
-                ctx.Require(start >= lower, $"{DescribePawn(pawn)} is already below {percent}% health and health can't be raised by this step");
+                ctx.Require(start >= lower, $"{DescribePawn(pawn)} is already below {label} health and health can't be raised by this step");
                 return;
             }
 
             var added = new List<Hediff>();
-            InjureDownTo(pawn, target, lower, added);
+            InjureDownTo(pawn, target, aim, added);
 
             // Injuries alone could not get low enough: take the injuries back off, remove one limb,
             // injure again, and repeat with one more limb each time until health is in the window.
@@ -212,17 +250,17 @@ namespace RescueStatue.Steps
                 RemoveAll(pawn, added);
                 if (!RemoveOneLimb(pawn, lower))
                 {
-                    InjureDownTo(pawn, target, lower, added);
+                    InjureDownTo(pawn, target, aim, added);
                     break;
                 }
 
-                InjureDownTo(pawn, target, lower, added);
+                InjureDownTo(pawn, target, aim, added);
             }
 
             float end = Health(pawn);
             ctx.Require(!pawn.Dead, $"the test pawn died while their health was lowered: {DescribeHediffs(pawn)}");
             ctx.Require(end <= target + 0.00001f && end >= lower - 0.00001f,
-                $"could not bring {pawn.LabelShort} to {percent}% health without killing them: reached {end:P2} "
+                $"could not bring {pawn.LabelShort} to {label} health without killing them: reached {end:P2} "
                 + $"(injury severity {InjurySeverity(pawn):0.#} of a lethal {LethalThreshold(pawn):0.#}); hediffs: {DescribeHediffs(pawn)}");
         }
 

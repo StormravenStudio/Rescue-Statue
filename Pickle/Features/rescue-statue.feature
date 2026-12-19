@@ -37,6 +37,14 @@ Feature: Rescue Statue
     area that auto mode skips, and "3 cells east" is just outside it.
   - "next to the statue" means one of the 12 cells touching the footprint.
 
+  How health works (owner decision 2026-12-18 23:13): the test helper can't push a pawn below
+  about 8.3% health, so no scenario asks for an exact health under 10%.
+  - "with health below 10%" means any value under 10%, whatever the helper reaches.
+  - ", lower than "X"" means clearly lower than the already placed pawn X (by a margin), still
+    under 10%. Scenarios that compare pawns chain these and assert on the order, never on numbers.
+  - The exactly-10% and above-10% scenarios keep their exact numbers (10%, 30%, 40%, 50%, 60%).
+  The rule tested is unchanged: 10% or less is rescued, above is not.
+
   How time works:
   - "the statue runs its auto check" calls the check that TickRare runs, once, right now.
   - "the statue is ticked for N ticks" calls only the statue's TickRare N/250 times (pawns don't
@@ -62,7 +70,7 @@ Feature: Rescue Statue
 
   @us1 @master-save
   Scenario: US1-1 - auto mode moves a colonist downed far away at 10% health or less next to the statue
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" is next to the statue
     And "Ana" is still downed
@@ -71,7 +79,7 @@ Feature: Rescue Statue
   @us1 @master-save
   Scenario: US1-1 - the rescue happens within 5 seconds of game time without any help
     Given the colony's standing colonists are drafted
-    And a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the game runs for 300 ticks
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
@@ -89,7 +97,7 @@ Feature: Rescue Statue
     When the statue runs its auto check
     Then "Ana" has not moved
     And the statue has 2 of 2 charges
-    When the health of "Ana" drops to 9%
+    When the health of "Ana" drops below 10%
     And the statue runs its auto check
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
@@ -110,14 +118,14 @@ Feature: Rescue Statue
 
   @us1 @master-save
   Scenario: US1-3 - a rescue posts a positive message naming the pawn, and no letter
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then a rescue message naming "Ana" was posted
     And no letter was sent
 
   @us1 @master-save
   Scenario: US1-4 - a rescue never heals: wounds, bleeding, blood loss, needs and gear are unchanged
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health, bleeding and with blood loss
+    Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%, bleeding and with blood loss
     And I note the condition of "Ana"
     When the statue runs its auto check
     Then "Ana" is next to the statue
@@ -128,7 +136,7 @@ Feature: Rescue Statue
   @us1 @master-save
   Scenario: US1-5 - with no charges nothing happens, and the colonist is rescued when a charge comes back
     Given the statue's charges are set to 0
-    And a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" has not moved
     And no rescue message was posted
@@ -138,9 +146,9 @@ Feature: Rescue Statue
 
   @us1 @master-save
   Scenario: US1-6 - with fewer charges than pawns, the lowest health is rescued first
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 9% health
-    And a downed colonist "Bea" lies 42 cells east of the statue with 5% health
-    And a downed colonist "Cal" lies 44 cells east of the statue with 7% health
+    Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    And a downed colonist "Cal" lies 44 cells east of the statue with health below 10%, lower than "Ana"
+    And a downed colonist "Bea" lies 42 cells east of the statue with health below 10%, lower than "Cal"
     When the statue runs its auto check
     Then "Bea" is next to the statue
     And "Cal" is next to the statue
@@ -177,7 +185,7 @@ Feature: Rescue Statue
   Scenario: US2-2 - manual mode never rescues anyone by itself
     Given the colony's standing colonists are drafted
     And the statue is switched to manual mode
-    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     And the game runs for 300 ticks
     Then "Ana" is not next to the statue
@@ -247,7 +255,7 @@ Feature: Rescue Statue
 
   @us3 @master-save
   Scenario: US3-2 - auto mode rescues a colony animal like a colonist
-    Given a downed colony-animal "Rex" lies 40 cells east of the statue with 5% health
+    Given a downed colony-animal "Rex" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Rex" is next to the statue
     And the statue has 1 of 2 charges
@@ -256,8 +264,8 @@ Feature: Rescue Statue
   @us3 @ideology @master-save
   Scenario: US3-2 - auto mode with both toggles on rescues a slave and a colony animal
     Given Ideology is active
-    And a downed slave "Sol" lies 40 cells east of the statue with 5% health
-    And a downed colony-animal "Rex" lies 42 cells east of the statue with 5% health
+    And a downed slave "Sol" lies 40 cells east of the statue with health below 10%
+    And a downed colony-animal "Rex" lies 42 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Sol" is next to the statue
     And "Rex" is next to the statue
@@ -267,9 +275,9 @@ Feature: Rescue Statue
   Scenario: US3-3 - with the slave toggle off, slaves are skipped and colonists and animals still rescued
     Given Ideology is active
     And I press the statue's "Rescue slaves" button
-    And a downed slave "Sol" lies 40 cells east of the statue with 4% health
-    And a downed colonist "Ana" lies 42 cells east of the statue with 6% health
-    And a downed colony-animal "Rex" lies 44 cells east of the statue with 7% health
+    And a downed colony-animal "Rex" lies 44 cells east of the statue with health below 10%
+    And a downed colonist "Ana" lies 42 cells east of the statue with health below 10%, lower than "Rex"
+    And a downed slave "Sol" lies 40 cells east of the statue with health below 10%, lower than "Ana"
     Then the statue's slave toggle is off
     When the statue runs its auto check
     Then "Sol" has not moved
@@ -280,8 +288,8 @@ Feature: Rescue Statue
   @us3 @master-save
   Scenario: US3-4 - with the animal toggle off, colony animals are skipped
     Given I press the statue's "Rescue animals" button
-    And a downed colony-animal "Rex" lies 40 cells east of the statue with 5% health
-    And a downed colonist "Ana" lies 42 cells east of the statue with 8% health
+    And a downed colonist "Ana" lies 42 cells east of the statue with health below 10%
+    And a downed colony-animal "Rex" lies 40 cells east of the statue with health below 10%, lower than "Ana"
     Then the statue's animal toggle is off
     When the statue runs its auto check
     Then "Rex" has not moved
@@ -292,7 +300,7 @@ Feature: Rescue Statue
   Scenario: US3-5 - colonists are rescued even with both toggles off
     Given the statue's slave toggle is turned off
     And the statue's animal toggle is turned off
-    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
@@ -302,7 +310,7 @@ Feature: Rescue Statue
     Given the statue's slave toggle is turned off
     And the statue's animal toggle is turned off
     And the statue is switched to manual mode
-    And a downed colony-animal "Rex" lies 40 cells east of the statue with 5% health
+    And a downed colony-animal "Rex" lies 40 cells east of the statue with health below 10%
     When I use the statue's Rescue button on "Rex"
     Then "Rex" is next to the statue
     And the statue has 1 of 2 charges
@@ -313,17 +321,17 @@ Feature: Rescue Statue
     And the statue's slave toggle is turned off
     And the statue's animal toggle is turned off
     And the statue is switched to manual mode
-    And a downed slave "Sol" lies 40 cells east of the statue with 5% health
+    And a downed slave "Sol" lies 40 cells east of the statue with health below 10%
     When I use the statue's Rescue button on "Sol"
     Then "Sol" is next to the statue
     And the statue has 1 of 2 charges
 
   @us3 @master-save
   Scenario: US3-7 - auto mode never rescues prisoners, guests, enemies or wild animals
-    Given a downed prisoner "Pim" lies 40 cells east of the statue with 5% health
-    And a downed guest "Gus" lies 42 cells east of the statue with 5% health
-    And a downed enemy "Eno" lies 44 cells east of the statue with 5% health
-    And a downed wild-animal "Wil" lies 46 cells east of the statue with 5% health
+    Given a downed prisoner "Pim" lies 40 cells east of the statue with health below 10%
+    And a downed guest "Gus" lies 42 cells east of the statue with health below 10%
+    And a downed enemy "Eno" lies 44 cells east of the statue with health below 10%
+    And a downed wild-animal "Wil" lies 46 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Pim" has not moved
     And "Gus" has not moved
@@ -335,10 +343,10 @@ Feature: Rescue Statue
   @us3 @master-save
   Scenario: US3-7 - manual mode can't target or rescue prisoners, guests, enemies or wild animals
     Given the statue is switched to manual mode
-    And a downed prisoner "Pim" lies 40 cells east of the statue with 5% health
-    And a downed guest "Gus" lies 42 cells east of the statue with 5% health
-    And a downed enemy "Eno" lies 44 cells east of the statue with 5% health
-    And a downed wild-animal "Wil" lies 46 cells east of the statue with 5% health
+    And a downed prisoner "Pim" lies 40 cells east of the statue with health below 10%
+    And a downed guest "Gus" lies 42 cells east of the statue with health below 10%
+    And a downed enemy "Eno" lies 44 cells east of the statue with health below 10%
+    And a downed wild-animal "Wil" lies 46 cells east of the statue with health below 10%
     Then the statue's Rescue button can't target "Pim"
     And the statue's Rescue button can't target "Gus"
     And the statue's Rescue button can't target "Eno"
@@ -354,8 +362,8 @@ Feature: Rescue Statue
   @us3 @no-ideology @wip @master-save
   Scenario: US3-8 - without Ideology there is no slave toggle and colonists and animals are rescued
     Given Ideology is not active
-    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
-    And a downed colony-animal "Rex" lies 42 cells east of the statue with 6% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    And a downed colony-animal "Rex" lies 42 cells east of the statue with health below 10%
     Then the statue does not show the "Rescue slaves" button
     And the statue shows the "Rescue animals" button
     When the statue runs its auto check
@@ -365,11 +373,11 @@ Feature: Rescue Statue
 
   @us3 @master-save
   Scenario: US3-9 - auto mode skips pawns on anything that counts as a bed
-    Given a downed colonist "Ana" has collapsed on a "SleepingSpot" 40 cells east of the statue with 5% health
-    And a downed colonist "Bea" lies in a "Bed" 42 cells east of the statue with 5% health
-    And a downed colonist "Cal" lies in a "HospitalBed" 44 cells east of the statue with 5% health
-    And a downed colony-animal "Rex" has collapsed on a "AnimalBed" 46 cells east of the statue with 5% health
-    And a downed colony-animal "Max" lies in a "AnimalSleepingSpot" 48 cells east of the statue with 5% health
+    Given a downed colonist "Ana" has collapsed on a "SleepingSpot" 40 cells east of the statue with health below 10%
+    And a downed colonist "Bea" lies in a "Bed" 42 cells east of the statue with health below 10%
+    And a downed colonist "Cal" lies in a "HospitalBed" 44 cells east of the statue with health below 10%
+    And a downed colony-animal "Rex" has collapsed on a "AnimalBed" 46 cells east of the statue with health below 10%
+    And a downed colony-animal "Max" lies in a "AnimalSleepingSpot" 48 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" has not moved
     And "Bea" has not moved
@@ -381,8 +389,8 @@ Feature: Rescue Statue
   @us3 @master-save
   Scenario: US3-9 - manual mode can still rescue pawns on a sleeping spot or an animal bed
     Given the statue is switched to manual mode
-    And a downed colonist "Ana" has collapsed on a "SleepingSpot" 40 cells east of the statue with 5% health
-    And a downed colony-animal "Rex" has collapsed on a "AnimalBed" 42 cells east of the statue with 5% health
+    And a downed colonist "Ana" has collapsed on a "SleepingSpot" 40 cells east of the statue with health below 10%
+    And a downed colony-animal "Rex" has collapsed on a "AnimalBed" 42 cells east of the statue with health below 10%
     When I use the statue's Rescue button on "Ana"
     And I use the statue's Rescue button on "Rex"
     Then "Ana" is next to the statue
@@ -601,7 +609,7 @@ Feature: Rescue Statue
 
   @edge @us1 @master-save
   Scenario: Edge - a rescued pawn who is still close to death is not rescued again
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     And the statue runs its auto check
     Then "Ana" is next to the statue
@@ -609,9 +617,9 @@ Feature: Rescue Statue
 
   @edge @us1 @master-save
   Scenario: Edge - auto mode skips pawns within 2 tiles of the statue, and rescues one 3 tiles away
-    Given a downed colonist "Ana" lies 1 cells east of the statue with 5% health
-    And a downed colonist "Bea" lies 2 cells east of the statue with 5% health
-    And a downed colonist "Cal" lies 3 cells east of the statue with 5% health
+    Given a downed colonist "Ana" lies 1 cells east of the statue with health below 10%
+    And a downed colonist "Bea" lies 2 cells east of the statue with health below 10%
+    And a downed colonist "Cal" lies 3 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" has not moved
     And "Bea" has not moved
@@ -621,7 +629,7 @@ Feature: Rescue Statue
   @edge @us2 @master-save
   Scenario: Edge - manual mode can still pick a pawn already within 2 tiles
     Given the statue is switched to manual mode
-    And a downed colonist "Bea" lies 2 cells east of the statue with 5% health
+    And a downed colonist "Bea" lies 2 cells east of the statue with health below 10%
     When I use the statue's Rescue button on "Bea"
     Then "Bea" is next to the statue
     And the statue has 1 of 2 charges
@@ -629,7 +637,7 @@ Feature: Rescue Statue
   @edge @us1 @master-save
   Scenario: Edge - when every cell touching the statue is taken, the pawn lands on the nearest free reachable cell
     Given every cell touching the statue has a standing colony animal on it
-    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" lies on a free standable cell 2 cells from the statue
     And the statue has 1 of 2 charges
@@ -637,7 +645,7 @@ Feature: Rescue Statue
   @edge @us1 @master-save
   Scenario: Edge - a pawn never lands in a wall
     Given walls fill every cell touching the statue except (102, 100)
-    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" is at (102, 100)
     And the statue has 1 of 2 charges
@@ -645,7 +653,7 @@ Feature: Rescue Statue
   @edge @us1 @master-save
   Scenario: Edge - a statue walled in on every side rescues nobody and spends no charge
     Given walls fill every cell touching the statue
-    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" has not moved
     And the statue has 2 of 2 charges
@@ -654,7 +662,7 @@ Feature: Rescue Statue
   @edge @us1 @master-save
   Scenario: Edge - a pawn being carried is not rescued until they are put down
     Given a new colonist "Bo" stands 30 cells east of the statue
-    And a downed colonist "Ana" lies 31 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 31 cells east of the statue with health below 10%
     And "Bo" picks up "Ana"
     When the statue runs its auto check
     Then the statue has 2 of 2 charges
@@ -668,14 +676,14 @@ Feature: Rescue Statue
   Scenario: Edge - a pawn being carried can't be rescued by hand either
     Given the statue is switched to manual mode
     And a new colonist "Bo" stands 30 cells east of the statue
-    And a downed colonist "Ana" lies 31 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 31 cells east of the statue with health below 10%
     And "Bo" picks up "Ana"
     Then trying the statue's rescue on "Ana" fails
     And the statue has 2 of 2 charges
 
   @edge @us1 @master-save
   Scenario: Edge - a pawn who dies before the check is not moved and costs no charge
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     And "Ana" dies
     When the statue runs its auto check
     Then the corpse of "Ana" has not moved
@@ -689,7 +697,7 @@ Feature: Rescue Statue
     And the statue's charges are set to 1
     And the statue is ticked for 30000 ticks
     And the statue's animal toggle is turned off
-    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue is packed up
     And the game runs for 2500 ticks
     And the packed-up statue is reinstalled at (100, 100)
@@ -720,8 +728,8 @@ Feature: Rescue Statue
 
   @edge @us1 @master-save
   Scenario: Edge - every rescue lands the pawn on a standable cell inside the map
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 5% health
-    And a downed colony-animal "Rex" lies 42 cells east of the statue with 5% health
+    Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    And a downed colony-animal "Rex" lies 42 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" lies on a free standable cell next to the statue
     And "Rex" lies on a free standable cell next to the statue
