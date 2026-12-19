@@ -86,7 +86,11 @@ namespace RescueStatue
                     return false;
                 }
 
-                // Extension point (US3, T033/T034): skip pawns lying in anything that counts as a bed.
+                // A pawn lying in anything that counts as a bed is already being looked after.
+                if (IsInBed(p))
+                {
+                    return false;
+                }
             }
 
             return true;
@@ -98,6 +102,12 @@ namespace RescueStatue
         /// </summary>
         private static bool IsEligibleKind(Pawn p, Building_RescueStatue s, bool manual)
         {
+            // Colony mechs and mutants are out (research R4, literal reading).
+            if (p.RaceProps == null || p.RaceProps.IsMechanoid || p.IsMutant)
+            {
+                return false;
+            }
+
             // Slave first, because IsColonist is true for some slaves.
             if (ModsConfig.IdeologyActive && p.IsSlaveOfColony)
             {
@@ -114,6 +124,39 @@ namespace RescueStatue
             if (p.RaceProps != null && p.RaceProps.Animal && p.Faction == Faction.OfPlayer)
             {
                 return manual || s.RescueAnimals;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True when the pawn is in a bed or on anything that counts as one: beds, hospital beds,
+        /// sleeping spots, animal beds and animal sleeping spots (research R5).
+        /// </summary>
+        public static bool IsInBed(Pawn p)
+        {
+            if (p == null)
+            {
+                return false;
+            }
+
+            if (RestUtility.CurrentBed(p) != null)
+            {
+                return true;
+            }
+
+            if (!p.Spawned)
+            {
+                return false;
+            }
+
+            List<Thing> things = p.Map.thingGrid.ThingsListAtFast(p.Position);
+            for (int i = 0; i < things.Count; i++)
+            {
+                if (things[i] is Building_Bed)
+                {
+                    return true;
+                }
             }
 
             return false;

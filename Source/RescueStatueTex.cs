@@ -12,5 +12,9 @@ namespace RescueStatue
         public static readonly Texture2D ModeManual = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ModeManual");
 
         public static readonly Texture2D Rescue = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/Rescue");
+
+        public static readonly Texture2D ToggleSlaves = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ToggleSlaves");
+
+        public static readonly Texture2D ToggleAnimals = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ToggleAnimals");
     }
 }

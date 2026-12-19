@@ -232,6 +232,27 @@ namespace RescueStatue
                 yield return rescue;
             }
 
+            if (ModsConfig.IdeologyActive)
+            {
+                yield return new Command_Toggle
+                {
+                    defaultLabel = "RescueStatue_Command_ToggleSlaves".Translate(),
+                    defaultDesc = "RescueStatue_Command_ToggleSlavesDesc".Translate(),
+                    icon = RescueStatueTex.ToggleSlaves,
+                    isActive = () => rescueSlaves,
+                    toggleAction = () => rescueSlaves = !rescueSlaves,
+                };
+            }
+
+            yield return new Command_Toggle
+            {
+                defaultLabel = "RescueStatue_Command_ToggleAnimals".Translate(),
+                defaultDesc = "RescueStatue_Command_ToggleAnimalsDesc".Translate(),
+                icon = RescueStatueTex.ToggleAnimals,
+                isActive = () => rescueAnimals,
+                toggleAction = () => rescueAnimals = !rescueAnimals,
+            };
+
             if (Prefs.DevMode)
             {
                 yield return new Command_Action
