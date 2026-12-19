@@ -234,6 +234,8 @@ namespace RescueStatue.Steps
                 ThingDef steel = RequireThingDef(ctx, "Steel");
                 List<TraderKindDef> kinds = DefDatabase<TraderKindDef>.AllDefsListForReading;
                 ctx.Require(kinds.Count > 0, "there are no trader kinds in the game, so this check would pass for nothing");
+                AttachTomesDiagnostic(ctx, statue);
+
                 var failures = new List<string>();
                 bool steelHandled = false;
                 int generatorsChecked = 0;
@@ -350,6 +352,61 @@ namespace RescueStatue.Steps
             ctx.Assert(stage.labelKey == StageLabelKeys[index],
                 $"expected stage index {index} to be \"{stageName}\" with labelKey {StageLabelKeys[index]}; its labelKey is {stage.labelKey ?? "(none)"} (stage table out of order?)");
             return stage;
+        }
+
+        /// <summary>Diagnostic only, never a pass condition: which defs make StockGenerator_Tomes.HandlesThingDef
+        /// throw, and which list fields of the statue are null (compared with a vanilla sculpture).</summary>
+        private static void AttachTomesDiagnostic(PickleContext ctx, ThingDef statue)
+        {
+            var sb = new System.Text.StringBuilder();
+            var tomes = new StockGenerator_Tomes();
+            foreach (string name in new[] { "RescueStatue", "SculptureLarge", "SculptureSmall", "Wall", "Table1x2c", "Silver", "Steel" })
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                if (def == null)
+                {
+                    sb.AppendLine($"{name}: no such def");
+                    continue;
+                }
+
+                string result;
+                try
+                {
+                    result = "returns " + tomes.HandlesThingDef(def);
+                }
+                catch (Exception ex)
+                {
+                    result = "THROWS " + DescribeException(ex);
+                }
+
+                sb.AppendLine($"StockGenerator_Tomes.HandlesThingDef({name}): {result}");
+            }
+
+            foreach (string name in new[] { "RescueStatue", "SculptureLarge", "Wall" })
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                if (def == null)
+                {
+                    continue;
+                }
+
+                string FieldState(string label, System.Collections.IEnumerable list) => list == null ? label + "=NULL" : label + "=" + list.Cast<object>().Count();
+                sb.AppendLine($"{name} lists: tradeability={def.tradeability}, "
+                    + FieldState("tradeTags", def.tradeTags) + ", "
+                    + FieldState("thingSetMakerTags", def.thingSetMakerTags) + ", "
+                    + FieldState("thingCategories", def.thingCategories) + ", "
+                    + FieldState("comps", def.comps) + ", "
+                    + FieldState("weaponTags", def.weaponTags) + ", "
+                    + FieldState("apparel.tags", def.apparel?.tags) + ", "
+                    + FieldState("stuffCategories", def.stuffCategories) + ", "
+                    + FieldState("costList", def.costList) + ", "
+                    + FieldState("placeWorkers", def.placeWorkers) + ", "
+                    + FieldState("modExtensions", def.modExtensions) + ", "
+                    + $"recipeMaker={(def.recipeMaker == null ? "NULL" : "set")}, building={(def.building == null ? "NULL" : "set")}, "
+                    + $"category={def.category}, techLevel={def.techLevel}");
+            }
+
+            ctx.Attach("tomes-diagnostic", sb.ToString());
         }
 
         private static string DescribeException(Exception ex)
