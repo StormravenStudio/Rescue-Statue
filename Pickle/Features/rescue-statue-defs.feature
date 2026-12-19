@@ -39,6 +39,26 @@ Feature: Rescue Statue - building rules and stage table (no save needed)
     Then the rescue statue is 2 by 2
 
   # ---------------------------------------------------------------------------------------------
+  # C4 (FR-029, US4-6 and US4-7) - the statue can't be traded, and no trader stocks it.
+  # The def says "tradeability None" (neither the player nor a trader can trade it); its market
+  # value is not touched (it still counts toward colony wealth). The live checks (an installed or
+  # packed-up statue against real traders) are in rescue-statue.feature, tagged @c4.
+  # Filter: -Filter "@c4"
+  # ---------------------------------------------------------------------------------------------
+  @us4 @c4 @no-fixture
+  Scenario: US4-6 - FR-029 - the statue's def says neither the player nor a trader can trade it
+    Then the rescue statue can't be traded by the player or by any trader
+
+  @us4 @c4 @no-fixture
+  Scenario: FR-029 - the market value is not changed to zero, so the statue still counts toward wealth
+    Then the rescue statue still has a market value above 0 silver
+
+  # Deterministic stock check: every TraderKindDef in the loaded game (vanilla, DLC and other mods).
+  @us4 @c4 @no-fixture
+  Scenario: US4-7 - FR-029 - no trader kind in the game will trade or stock the rescue statue
+    Then no trader kind in the game will trade the rescue statue
+
+  # ---------------------------------------------------------------------------------------------
   # FR-018 / FR-021 - stage table as approved
   # Stage names map to the stage table in order: built = 0, silver = 1, gold = 2, jade = 3.
   # ---------------------------------------------------------------------------------------------

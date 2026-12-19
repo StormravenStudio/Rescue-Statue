@@ -29,6 +29,7 @@ patch. Def names are fixed once released.
   <building><paintable>false</paintable></building>
   <thingSetMakerTags Inherit="False" />
   <tradeTags Inherit="False" />
+  <tradeability>None</tradeability>  <!-- C4 / FR-029: not sellable to or stocked by any trader; market value unchanged -->
   <comps Inherit="False">  <!-- CompQuality, CompProperties_Art, CompProperties_MeditationFocus (copied from ArtBuildingBase); no Styleable -->
   </comps>
   <placeWorkers>

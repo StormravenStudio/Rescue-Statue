@@ -222,6 +222,50 @@ Owner decision (2026-12-18 21:11, refines the 20:40 "no hand-made fixture" note)
 20. **M20** Turn on dev mode: a "DEV: finish upgrade work" button shows on the statue while an upgrade waits for work, and pressing it installs the upgrade. Turn dev mode off: the button is gone.
 21. **M21** The work line and progress bar read fine in the inspect pane at 1.7 UI scale (no cut-off text), and gold shows "300" and jade "450" where the game shows the work amount (if it is shown anywhere other than the inspect line).
 
+### C4 manual checks (no trading, 2026-12-19)
+
+22. **M22** Call an orbital trade ship (comms console, with a powered trade beacon) and open the trade window. Put the packed-up statue (and, separately, a statue's materials as a control: some steel) within the beacon's range. The steel is offered in the "sell" list; the statue is not, and no other rescue statue entry shows up. Repeat with the statue installed at jade stage near the beacon: still not in the list.
+23. **M23** Wait for a visiting trade caravan (or call one with dev mode "Trader caravan"), and open the trade window with a colonist. The statue is not in your sell list, and nothing in the trader's goods is a rescue statue. Open the window with a few different traders (bulk goods, exotic, combat supplies, a pirate merchant if present): none stocks one.
+24. **M24** Send a caravan carrying the packed-up statue to a friendly settlement and open its trade window. The statue is not in the list of things you can sell. The caravan can still carry it, and you can still install it again afterwards.
+25. **M25** Check the statue's info card: its market value is still shown (about 64,000 silver at jade) and the colony wealth total (Overview/Wealth tab or the wealth readout) still includes it. Packing up, installing, upgrading and refunds behave as before.
+26. **M26** Known side effect (not a bug): the trade window is also where gifts are given, so you can't offer the statue as a gift to a faction. Confirm it just isn't listed.
+27. **M27** If any other trading mod is in the list (extra traders, black market and so on), open its trade window and confirm the statue is not offered or stocked there either.
+
+## C4 (2026-12-19): coverage and new steps
+
+Tests: `@c4` scenarios in `rescue-statue-defs.feature` (3, no save) and `rescue-statue.feature` (9, master save); `loads-cleanly.feature` unchanged (the def check already exists). Filter `-Filter c4`.
+
+| Spec | Test |
+|---|---|
+| FR-029 def says no trade | defs "US4-6 - ... can't be traded by the player or by any trader" |
+| FR-029 value unchanged | defs "market value is not changed to zero"; live "still has its market value and still counts toward building wealth" |
+| US4-6 installed, base stage | live "installed statue (base stage) can't be sold to an orbital trader" and "... a caravan trader" |
+| US4-6 installed, jade | live "installed jade statue can't be sold to an orbital trader" (also caravan) |
+| US4-6 packed up | live "packed-up statue can't be sold to an orbital trader / a caravan trader", "packed-up jade statue" |
+| US4-7 no trader stocks it | defs "no trader kind in the game will trade or stock the rescue statue" (deterministic); live "generating the stock of every trader kind 20 times" (slow) |
+| Unchanged: pack up / reinstall | live "can still be packed up and reinstalled" |
+| Trade window, gifts, real traders | manual M22-M27 |
+
+**New custom steps** (all game access inside `OnMain`):
+
+*Defs, no save (DefSteps.cs):*
+- `the rescue statue can't be traded by the player or by any trader`: `def.tradeability == Tradeability.None`; also `!def.tradeability.PlayerCanSell()`, `!def.tradeability.TraderCanSell()`, `!TradeUtility.EverPlayerSellable(def)`.
+- `the rescue statue still has a market value above 0 silver`: `def.GetStatValueAbstract(StatDefOf.MarketValue, GenStuff.DefaultStuffFor(def)) > 0`. (The spec's "about 64,000 at jade" is approximate; the value itself is not asserted.)
+- `no trader kind in the game will trade the rescue statue`: loop over every `DefDatabase<TraderKindDef>`: `!kind.WillTrade(statueDef)` and, for each `StockGenerator` in `kind.stockGenerators`, `!gen.HandlesThingDef(statueDef)`. Failure message names the kind and generator. Guard against a vacuous pass: require at least one trader kind, and that at least one kind's generators handle "Steel" (else setup error). Attach the number of kinds checked to the report.
+
+*Live, master save (new file TradeSteps.cs):*
+- `the statue can't be sold to the {string} trader`: "orbital" or "caravan" (other text is a setup error). Build an `ITrader` of that kind: orbital = `new TradeShip(<an orbital TraderKindDef>)`; caravan = a trader pawn / settlement of a non-hostile faction with a caravan `TraderKindDef` (whichever the developer can build without a world; if the real thing can't be made, a pawn trader with `TraderKind` set is enough, as `PlayerSellableNow` only reads the trader's kind). First require a control: `TradeUtility.PlayerSellableNow(<a Steel stack>, trader)` is true (setup error if not). Then assert `TradeUtility.PlayerSellableNow(statue, trader)` is false and `TradeUtility.EverPlayerSellable(statue.def)` is false. The statue is the installed one (`RequireStatue`).
+- `the packed-up statue can't be sold to the {string} trader`: same, but the thing is `TestState.Of(ctx).StatueMinified` (set by "the statue is packed up"; none is a setup error). Assert `PlayerSellableNow(minified, trader)` is false. If it is true, that is the T060 code-fix case (the check must look at the inner thing); report it as a real failure.
+- `the statue's market value is above 0 silver`: `statue.GetStatValue(StatDefOf.MarketValue) > 0`.
+- `the map's building wealth includes the statue's market value`: `map.wealthWatcher.ForceRecount()` (or equivalent), then `WealthBuildings >= statue market value - 1`. If recounting in a test isn't possible, tell QA and this step becomes a manual check (M25).
+- `generating the stock of every trader kind 20 times never produces a rescue statue`: for each `TraderKindDef`, 20 times: call each stock generator's `GenerateThings(tile, faction)` (tile -1 and no faction if that is accepted; otherwise a settlement tile of the player's map) and fail if any result is of def `RescueStatue` or a `MinifiedThing` holding one; destroy what was made. Skip generators that throw because they need a world not present, but count and attach how many ran; fail the step if none ran.
+
+Reused steps: `the statue is at the {string} stage`, `the statue has been upgraded to {string}`, `the statue is packed up`, `the packed-up statue is reinstalled at (x, z)`.
+
+**Fixtures:** none new (master save only).
+
+**Assumptions to confirm:** (a) an installed building is never in a real trade window anyway, so its test covers the game's own check, not a window listing; (b) the trade-window listing itself (trade beacon plus `TradeDeal`) is manual (M22), because building a trade session in an unattended run is fragile; (c) the "caravan" trader can be a pawn trader if a settlement can't be made.
+
 ## C3 (2026-12-19): coverage, new steps and decisions
 
 Tests: `@c3` scenarios in `rescue-statue.feature` (filter `-Filter c3`), three `@c3` scenarios in `rescue-statue-defs.feature`, `loads-cleanly.feature` (JobDef `RescueStatue_DoUpgradeWork`, text key `RescueStatue_Inspect_UpgradeWork`).

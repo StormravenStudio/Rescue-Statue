@@ -43,6 +43,8 @@
     </building>
     <thingSetMakerTags Inherit="False" />
     <tradeTags Inherit="False" />
+    <!-- C4: no trader buys it, none stocks it. The market value stays, so it still counts toward wealth. -->
+    <tradeability>None</tradeability>
     <!-- Re-listed without CompProperties_Styleable: an Ideology style would replace the stage look. -->
     <comps Inherit="False">
       <li>

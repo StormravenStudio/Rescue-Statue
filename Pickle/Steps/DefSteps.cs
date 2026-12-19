@@ -198,6 +198,68 @@ namespace RescueStatue.Steps
         }
 
         // ====================================================================================
+        // Trading (C4, FR-029)
+        // ====================================================================================
+
+        [Then("the rescue statue can't be traded by the player or by any trader")]
+        public Task CantBeTraded(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                ThingDef statue = RequireStatueDef(ctx);
+                ctx.Assert(statue.tradeability == Tradeability.None, $"expected {statue.defName}'s tradeability to be None; it is {statue.tradeability}");
+                ctx.Assert(!statue.tradeability.PlayerCanSell(), $"expected the player not to be able to sell {statue.defName}, but tradeability {statue.tradeability} allows it");
+                ctx.Assert(!statue.tradeability.TraderCanSell(), $"expected no trader to be able to sell {statue.defName}, but tradeability {statue.tradeability} allows it");
+                ctx.Assert(!TradeUtility.EverPlayerSellable(statue), $"expected TradeUtility.EverPlayerSellable({statue.defName}) to be false; it is true");
+            });
+        }
+
+        [Then("the rescue statue still has a market value above 0 silver")]
+        public Task StillHasMarketValue(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                ThingDef statue = RequireStatueDef(ctx);
+                float value = statue.GetStatValueAbstract(StatDefOf.MarketValue, GenStuff.DefaultStuffFor(statue));
+                ctx.Assert(value > 0f, $"expected {statue.defName}'s market value to stay above 0 silver; it is {value}");
+            });
+        }
+
+        [Then("no trader kind in the game will trade the rescue statue")]
+        public Task NoTraderKindTrades(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                ThingDef statue = RequireStatueDef(ctx);
+                ThingDef steel = RequireThingDef(ctx, "Steel");
+                List<TraderKindDef> kinds = DefDatabase<TraderKindDef>.AllDefsListForReading;
+                ctx.Require(kinds.Count > 0, "there are no trader kinds in the game, so this check would pass for nothing");
+                ctx.Require(kinds.Any(k => k.stockGenerators != null && k.stockGenerators.Any(g => g.HandlesThingDef(steel))),
+                    "no trader kind has a stock generator that handles Steel, so the generator check can't be trusted");
+
+                var failures = new List<string>();
+                foreach (TraderKindDef kind in kinds)
+                {
+                    if (kind.WillTrade(statue))
+                    {
+                        failures.Add($"{kind.defName} will trade it");
+                    }
+
+                    foreach (StockGenerator gen in kind.stockGenerators ?? new List<StockGenerator>())
+                    {
+                        if (gen.HandlesThingDef(statue))
+                        {
+                            failures.Add($"{kind.defName}'s generator {gen.GetType().Name} handles it");
+                        }
+                    }
+                }
+
+                ctx.Attach("trader-kinds-checked", $"{kinds.Count} trader kind(s) checked");
+                ctx.Assert(failures.Count == 0, "expected no trader kind to trade or stock the rescue statue; found: " + string.Join("; ", failures));
+            });
+        }
+
+        // ====================================================================================
         // Helpers (main thread)
         // ====================================================================================
 

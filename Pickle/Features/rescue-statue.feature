@@ -617,6 +617,70 @@ Feature: Rescue Statue
     And the statue is drawn with the "RescueStatue_Brown" texture
     And the statue's info shows "Stage: Built"
 
+  # ---------------------------------------------------------------------------------------------
+  # C4 (FR-029, US4-6 and US4-7): the statue can't be sold to any trader and no trader stocks it.
+  # "Can't be sold" uses the game's own check, TradeUtility.PlayerSellableNow, against a real
+  # orbital trade ship and a real caravan-style trader. Every "can't be sold" step first proves the
+  # trader is real by checking that a control item (Steel) IS sellable to it, so a broken trader
+  # can't make the test pass. Filter: -Filter "@c4"
+  # ---------------------------------------------------------------------------------------------
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - an installed statue (base stage) can't be sold to an orbital trader
+    Then the statue is at the "built" stage
+    And the statue can't be sold to the "orbital" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - an installed statue (base stage) can't be sold to a caravan trader
+    Then the statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - an installed jade statue can't be sold to an orbital trader
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    Then the statue is at the "jade" stage
+    And the statue can't be sold to the "orbital" trader
+    And the statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - a packed-up statue can't be sold to an orbital trader
+    Given the statue is packed up
+    Then the packed-up statue can't be sold to the "orbital" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - a packed-up statue can't be sold to a caravan trader
+    Given the statue is packed up
+    Then the packed-up statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @edge @master-save
+  Scenario: US4-6 - FR-029 - a packed-up jade statue can't be sold to any trader
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    And the statue is packed up
+    Then the packed-up statue can't be sold to the "orbital" trader
+    And the packed-up statue can't be sold to the "caravan" trader
+
+  # The point of the change: the value stays (the statue still counts toward colony wealth).
+  @us4 @c4 @edge @master-save
+  Scenario: FR-029 - the installed statue still has its market value and still counts toward the map's building wealth
+    Then the statue's market value is above 0 silver
+    And the map's building wealth includes the statue's market value
+
+  # Packing up and reinstalling must keep working (the change only removes trading).
+  @us4 @c4 @edge @master-save
+  Scenario: FR-029 - a statue that can't be traded can still be packed up and reinstalled
+    When the statue is packed up
+    And the packed-up statue is reinstalled at (100, 100)
+    Then the statue is at the "built" stage
+    And the statue can't be sold to the "orbital" trader
+
+  # Stock generated for real, many times, for every trader kind in the game (slow; the
+  # deterministic version of this check is in rescue-statue-defs.feature).
+  @us4 @c4 @slow @timeout:600 @master-save
+  Scenario: US4-7 - FR-029 - generating the stock of every trader kind 20 times never produces a rescue statue
+    Then generating the stock of every trader kind 20 times never produces a rescue statue
+
   # =============================================================================================
   # User Story 5 - Charges and recharging
   # =============================================================================================

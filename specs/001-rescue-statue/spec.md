@@ -53,6 +53,11 @@ The customer reviewed the plain-language list of what the mod will do and confir
 - Q: The customer asked (playtest, 2026-12-19 13:33) for upgrades to take work instead of being installed the moment the materials arrive: "base to level 1 (silver), 150 work … level 1 to level 2 (gold) 300 work … Goes up by 150 work every upgrade level." How does it work? → A: FR-028. Once all of an upgrade's materials have been delivered, a colonist doing **Construction** work goes to the statue and does the upgrade work: 150 for silver, 300 for gold, 450 for jade. When the work is done the upgrade is installed exactly as before (FR-023). The statue keeps rescuing and recharging while it waits for and gets the work. The customer confirmed both defaults (Construction, and the statue keeps working) at 13:35; the owner approved it at 13:35 ("change C3 now").
 - Q: What does "150 work" mean in game terms? → A: Our call. It is the number the game shows as "work" for building things (the game's displayed work amount, which is the raw amount divided by 60). So the def holds 9,000 / 18,000 / 27,000, like vanilla's `WorkToBuild`, and the game shows 150 / 300 / 450. A raw 150 would take a colonist about 2 seconds, which would still feel instant. Work goes at the same speed as finishing a vanilla construction (the colonist's Construction Speed), so a colonist at speed 100% needs roughly 2, 4 and 6 in-game hours. The colonist gains Construction experience as when building.
 - Q: Smaller decisions → A: Our calls, none changes what she approved. Any colonist with Construction switched on can do it (no minimum skill, as with most buildings). The work can't start until every material is delivered. Work done so far is kept if the colonist is interrupted, when the game is saved and loaded, and when the statue is packed up and reinstalled. Cancelling the upgrade drops the delivered materials next to the statue (as before) and the work done is lost. The materials are used up only when the work is finished. While the work is pending, the statue's info shows how far along it is. Dev mode gets a "finish upgrade work" button so testers can skip it.
+
+### Change request C4 2026-12-19 (second playtest build)
+
+- Q: The customer asked (playtest, 2026-12-19 13:33) to stop the statue from being an easy way to make money, because its market value is very high (about 64,000 silver at jade): "let's make it unable to sell and no trader will sell it to you." What exactly does that cover? → A: FR-029. Every kind of trader: visitors and trade caravans, orbital trade ships, and selling from your own caravan at another settlement. The statue never shows up in a trader's stock either. This holds at every upgrade stage and when the statue is packed up. Its market value and everything else about it stay as they are, so it still counts toward colony wealth. The customer confirmed "every kind of trader" at 13:35; the owner approved it at 13:35 ("change C4 now").
+- Q: How is it done? → A: Our call. The game's own setting for this: the statue's def says it can't be traded at all (`tradeability` None). The game then leaves it out of every trade window and every trader's stock, including traders added by other mods that use the game's normal trading. It already had no trade tags (no vanilla trader stocks it on purpose); this also stops traders that pick their stock by category. Side effect: the statue can't be offered as a gift through the trade window either, because that window is where gifts are given. Building it at the sculptor's table, installing, packing up and carrying it in a caravan don't change.
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Saving a downed colonist automatically (Priority: P1)
@@ -134,6 +139,8 @@ The player orders the statue at the sculptor's table, like other sculptures. Onl
 3. **Given** a finished statue standing on a map, **When** the player tries to place another one (a new one or a stored one) on the same map, **Then** placement is refused with a message saying only one is allowed per map.
 4. **Given** a statue on one map, **When** the player places another statue on a different map (for example a second colony), **Then** it is allowed.
 5. **Given** the statue is placed, **When** it is first finished, **Then** it has its full 2 charges, is in auto mode, both toggles are on, and it shows the plain brown tree look.
+6. *(C4)* **Given** a statue the colony owns (installed at any upgrade stage, or packed up), **When** the player trades with any trader (a visiting trader or caravan, an orbital trade ship, or their own caravan at another settlement), **Then** the statue is not offered for sale in the trade window.
+7. *(C4)* **Given** any trader in the game, **When** its stock is generated, **Then** it never includes a rescue statue.
 
 ---
 
@@ -201,6 +208,7 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 - **FR-001**: The statue MUST be craftable at the sculptor's table with no research, by a colonist with Artistic 7 or higher, for 500 stone blocks (any kind), 500 silver and 50 jade.
 - **FR-002**: Only one statue MAY stand on each map. Placing a second one (new or reinstalled) on the same map MUST be refused with a clear message. Different maps each allow one.
 - **FR-003**: A newly finished statue MUST start with full charges (2), auto mode, both toggles on, and the brown tree look.
+- **FR-029** *(C4, 2026-12-19)*: The statue MUST NOT be sellable to any trader (visitors, trade caravans, orbital trade ships, or from the player's caravan at another settlement), installed at any stage or packed up, and no trader's stock MAY ever include one. Its market value does not change.
 
 **Eligibility**
 
