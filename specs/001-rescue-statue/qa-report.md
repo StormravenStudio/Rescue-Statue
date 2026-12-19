@@ -2,7 +2,7 @@
 
 Written by the QA Analyst before any code. Test files:
 
-- `Pickle/Features/rescue-statue.feature`: behaviour tests. Every scenario loads the fixture `rescue-statue-base` and places a statue at (100, 100). Tags: `@us1`–`@us6`, `@edge`, `@ideology`, `@no-ideology`, `@slow`, `@fixture:rescue-statue-base`. "N cells east of the statue" means cell (101+N, 100): 1 cell east touches the statue, 2 is inside the area auto mode skips, 3 is just outside it.
+- `Pickle/Features/rescue-statue.feature`: behaviour tests. No fixture: each scenario's Background generates a fresh 200×200 test map, parks the starting colonists drafted in (10..30, 10..30), clears (70..170, 80..120) and places the statue at (100, 100). Tags: `@us1`–`@us6`, `@edge`, `@ideology`, `@no-ideology`, `@wip`, `@slow`, `@generated-map`. "N cells east of the statue" means cell (101+N, 100): 1 cell east touches the statue, 2 is inside the area auto mode skips, 3 is just outside it.
 - `Pickle/Features/rescue-statue-defs.feature`: no save needed (`@no-fixture`). Bill, cost, allowed stone, Artistic 7, 2×2 size, stage table.
 - `Pickle/Features/loads-cleanly.feature`: loads after Harmony; `RescueStatue`, `Make_RescueStatue`, `RescueStatue_HaulUpgradeMaterials` exist; the 4 stage textures and every text key exist; no errors or warnings at startup.
 
@@ -23,7 +23,7 @@ Written by the QA Analyst before any code. Test files:
 | US2-4 | "US2-4 - pawns that aren't eligible can't be picked…" |
 | US2-5 | "US2-5 - the mode button switches…"; icon manual (M3) |
 | US2-6 | "US2-6 - in auto mode the Rescue button is not shown…" |
-| US3-1 to US3-9 | one or more "US3-n - …" scenarios each (slave ones tagged @ideology, US3-8 @no-ideology) |
+| US3-1 to US3-9 | one or more "US3-n - …" scenarios each (slave ones tagged @ideology, which always run). US3-8 is kept as a `@wip` scenario and checked by hand (M11): the test run always has Ideology on |
 | US4-1, US4-2 | defs file, plus "US4-2 - … Artistic 6 can't…; Artistic 7 can"; a colonist actually taking the bill is manual (M4) |
 | US4-3 | four "US4-3" scenarios: new, stored, waiting to be installed, moving the same statue (allowed) |
 | US4-4 | manual (M5) |
@@ -32,12 +32,19 @@ Written by the QA Analyst before any code. Test files:
 | US6-1 to US6-7 | one "US6-n" scenario each, plus a real hauling scenario for US6-2 (@slow) and a second US6-7; looks manual (M7) |
 | Edge cases | not rescued twice; 2-tile skip at 1/2/3 cells; manual within 2 tiles; touching cells taken by pawns; walls with one gap; fully walled in; carried pawn; dies before the check; packed up and reinstalled; deconstruct refund; delivered materials dropped when destroyed; always lands on a standable cell |
 | Other map, added to an existing save | manual (M5, M10). Mental state not tested |
-| SC-001 | loads-cleanly.feature |
+| SC-001 | loads-cleanly.feature (with Ideology); without Ideology manual (M12) |
 | SC-009 | manual (M9) |
 
 ## Custom steps the developer must implement
 
 Every step touches the game, so it runs inside `OnMain`. Pickle matches on the text only (Given/When/Then ignored), so set and check steps use different wording on purpose. The exact texts are in the feature files; this lists what each must do.
+
+**Ground setup (new, owner decision 2026-12-18)**. Waiting is done by polling with `OnMain` between awaits, never by blocking the main thread.
+- `a fresh test map of {int} by {int} cells is generated` (step timeout about 300 s): if a game is running, go to the main menu first (`GenScene.GoToMainMenu`) and wait until no long event is running. Then on the main thread: `Root_Play.SetupForQuickTestPlay()`, override with a fixed world seed, `mapSize` = N (non-square is a setup error), a temperate-forest tile, a mild season, the Crashlanded scenario and a storyteller that fires no incidents; `PageUtility.InitGameStart()`. Poll until playing, `Find.CurrentMap` is set and the size is right. Then: pause and leave paused, close dialogs, remove every non-player pawn on the map, require at least one free colonist (and, with Ideology active, a primary ideoligion for the player faction), log seed, tile and biome.
+- `the area from \({int}, {int}\) to \({int}, {int}\) is cleared`: inclusive rectangle; a corner off the map, or a player colonist inside it, is a setup error. Remove buildings (natural rock too), plants, items, filth, corpses, blueprints, frames, zones and pawns; set Soil, remove every roof (thick rock too), unfog; then check every cell is standable, unroofed, unfogged and empty.
+- `the starting colonists wait drafted in the area from \({int}, {int}\) to \({int}, {int}\)`: each free player colonist: stop job, move to their own standable cell (`Notify_Teleported`), draft. Not enough cells or an undraftable colonist is a setup error. (Not despawned: an empty colony can set off the game-over check.)
+- `the colony has no animals of its own`: destroy every player-owned animal on the map.
+- Changes to steps below: the statue step resets message recording and the letter count on each new game; `the game runs for {int} ticks` must work while paused (`DoSingleTick`); `I save and reload the game` uses Pickle's host `SaveAndReload` with `keepSave` false; `RequireMap`'s error says "generate a map first".
 
 **Common**
 - `a finished rescue statue stands at \({int}, {int}\)`: spawn `RescueStatue` (granite blocks, player faction, north, cells cleared); it is "the statue" for the scenario. Start recording messages (a Harmony postfix on `Messages.Message` inside the steps DLL is fine) and note the letter count.
@@ -100,16 +107,11 @@ Every step touches the game, so it runs inside `OnMain`. Pickle matches on the t
 
 **Load checks**: `the texture {string} exists`, `the text key {string} exists`, `no warnings were logged while the game started`. Use Pickle's stock steps instead where they exist.
 
-## Fixture needed
+## No fixture: how scenarios set up their own ground
 
-`Pickle/Fixtures/rescue-statue-base.rws`, made once by the owner in game with Pickle's Save fixture button:
-- Small Core-only colony, map at least 200×200, at least one colonist.
-- Cells x 85–150, z 90–112: flat, standable, unroofed, not fogged, no buildings, no blocking plants or water, none of the fixture's own pawns.
-- Colonists, animals and the base at least 20 cells from that area.
-- No silver, gold, jade, sculptor's table or skills needed.
-- Saved with the mods it will be tested with (Harmony and this mod).
+Owner decision (2026-12-18): no hand-made save. Pickle can't start a colony and `@quickstart` needs RimWorks.Quickstarts, which isn't installed. So each scenario's Background calls the ground-setup steps: fresh generated test game (fixed seed, 200×200, temperate, Crashlanded, no incidents, paused), pen (10..30, 10..30) for the drafted starting colonists, starting animals removed, test area (70..170, 80..120) cleared to bare unroofed soil, then the statue at (100, 100). Each scenario gets a new game, so nothing leaks between scenarios (cost: roughly 10–20 minutes of map generation per full run). The test mod list is fixed with Ideology on, so `@ideology` scenarios always run and US3-8 (`@no-ideology`) is `@wip` plus manual M11. Faking Ideology off with a patch was rejected: it would pass in a world that never exists. The run also has every DLC on, so Core-only behaviour is covered by the manual checks only.
 
-The `@ideology` scenarios need either a second save made with Ideology on, or confirmation that the Core save loads cleanly with Ideology on. A wrong environment fails as a setup error; filter runs by tag.
+**If map generation can't work:** (1) simplest: the owner installs and enables RimWorks.Quickstarts and the Background's first step becomes a `@quickstart:<name>` tag; the clearing, pen and statue steps stay. (2) Second choice: the owner's fixture save (map at least 200×200, area (70..170, 80..120) clear, colonists outside it, made with the test mod list).
 
 ## Manual checks (for the playtest instructions)
 
@@ -123,11 +125,13 @@ The `@ideology` scenarios need either a second save made with Ideology on, or co
 8. **M8** With Combat Extended, auto rescue still works.
 9. **M9** No visible slowdown during a raid with the statue in auto mode.
 10. **M10** Add the mod to an existing save: loads without errors, and the statue can be ordered.
+11. **M11** Mod list Harmony + Core + Rescue Statue (no Ideology). Start a colony, spawn a statue in dev mode. It has no "Rescue slaves" button but does have "Rescue animals". Down a colonist and a colony animal far away at 5% health: in auto mode both are moved next to the statue and 2 charges are spent.
+12. **M12** Same mod list: after the game starts and after a colony loads, the dev console shows no errors or warnings.
 
 ## Spec questions and the choices made
 
 1. **Fully walled-in statue.** quickstart.md said the pawn lands on the nearest reachable cell; the spec says the spot must be walkable from the statue. Tests follow the spec: fully enclosed means no rescue and no charge spent. quickstart.md and T051 were corrected to match (Lead Developer).
-2. **Ideology fixture**: see Fixture needed. T036's "skip the way the template README describes" has no counterpart in the README; filter by tag instead.
+2. **Ideology**: always on in the test run (fixed mod list); without Ideology is manual (M11, M12). T036's "skip" became a setup error via `ctx.Require`.
 3. **"Within 2 tiles"** is measured straight out from the edge of the 2×2 footprint (data-model.md). Only 1, 2 and 3 cells east are tested.
 4. **Buttons** are found by text key. The Upgrade label is only an example in the contract, so tests check it contains "500 silver", "200 gold" and so on.
 5. **Destroyed statue refund** has no number in the spec, so only "delivered upgrade materials are dropped" is tested. Deconstruct expects (500 base + 500 upgrade) × the def's refund fraction (data-model.md).

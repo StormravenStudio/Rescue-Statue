@@ -1,7 +1,11 @@
 Feature: Rescue Statue loads cleanly
   The first check after any change: the mod loads on RimWorld 1.7 after Harmony, its defs,
   text and stage textures exist, and the game logged no errors or warnings on the way up
-  (spec SC-001, FR-026). Run once with Ideology off and once with it on.
+  (spec SC-001, FR-026).
+
+  The studio's test run has a fixed mod list with Ideology (and every other DLC) on, so these
+  scenarios check the "with Ideology" half of SC-001. The "without Ideology" half is checked by
+  hand (manual check M12) until a run without Ideology exists.
 
   These scenarios need no save: they run at the main menu.
 

@@ -19,14 +19,13 @@ dotnet build E:/RimWorldDev/RescueStatue/Pickle/Steps/RescueStatueSteps.csproj  
 Expected: 0 errors, 0 warnings that matter. The post-build copy puts About, Assemblies,
 Defs, Languages, Textures and Pickle into `<Mods>/RescueStatue`.
 
-## Fixture (one time, from the owner)
+## No fixture (owner decision 2026-12-18)
 
-Pickle can't start a new colony. The rescue scenarios load
-`Pickle/Fixtures/rescue-statue-base.rws`: a small Core-only colony with a sculptor's table,
-at least 3 colonists (one with Artistic 7 or more, one with less), one colony animal, open
-ground around the middle of the map, and silver, gold and jade in a stockpile. Saved with
-Pickle's **Save fixture** button. The steps spawn everything else (statue, prisoners,
-enemies, slaves when Ideology is on).
+There is no fixture save. Each rescue scenario's Background generates a fresh 200×200 test
+game with a custom step (the dev-mode quick-test path), parks the starting colonists out of
+the way, clears the test area and places the statue. The steps spawn everything else
+(statue, colonists, prisoners, enemies, slaves). Details and the fallback if map generation
+can't work: qa-report.md, "No fixture".
 
 ## Run the tests
 
