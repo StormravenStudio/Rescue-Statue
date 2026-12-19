@@ -306,7 +306,11 @@ namespace RescueStatue.Steps
         // Clearing an area, parking colonists, removing animals (main thread)
         // ====================================================================================
 
-        /// <summary>Main thread. Clears an inclusive rectangle to bare, unroofed, unfogged Soil with
+        /// <summary>The terrain the pen and test area are cleared to. Fertility 0, so no grass or other
+        /// plant can grow back into the cleared cells between building the master and loading it.</summary>
+        private static TerrainDef TestTerrain() => DefDatabase<TerrainDef>.GetNamed(MasterMap.AreaTerrain);
+
+        /// <summary>Main thread. Clears an inclusive rectangle to bare, unroofed, unfogged Concrete with
         /// nothing on it. With <paramref name="keepColonists"/>, free colonists inside are left where
         /// they are; otherwise a colonist inside is a setup error. Returns how many things it removed.</summary>
         private static int ClearArea(PickleContext ctx, Map map, CellRect rect, bool keepColonists)
@@ -356,7 +360,7 @@ namespace RescueStatue.Steps
                     {
                         Zone zone = map.zoneManager.ZoneAt(c);
                         zone?.RemoveCell(c);
-                        map.terrainGrid.SetTerrain(c, TerrainDefOf.Soil);
+                        map.terrainGrid.SetTerrain(c, TestTerrain());
                         map.roofGrid.SetRoof(c, null);
                         map.fogGrid.Unfog(c);
                     }

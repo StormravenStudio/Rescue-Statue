@@ -28,8 +28,10 @@ namespace RescueStatue.Steps
 
         /// <summary>Bump when the build code changes in a way the values below don't show.</summary>
         /// <remarks>2: the build now really generates the world from <see cref="WorldSeed"/> (it got a
-        /// random seed before), checks the built world's seed and stamps it.</remarks>
-        public const int DefinitionVersion = 2;
+        /// random seed before), checks the built world's seed and stamps it.
+        /// 3: the pen and test area are cleared to Concrete (fertility 0) instead of Soil, so plants
+        /// can't grow into them.</remarks>
+        public const int DefinitionVersion = 3;
 
         /// <summary>This mod's package ID, to find its folder (and so Pickle/Fixtures/).</summary>
         public const string PackageId = "daraynlb.rescuestatue";
@@ -50,7 +52,7 @@ namespace RescueStatue.Steps
 
         public const int PenMinX = 10, PenMinZ = 10, PenMaxX = 30, PenMaxZ = 30;
         public const int AreaMinX = 70, AreaMinZ = 80, AreaMaxX = 170, AreaMaxZ = 120;
-        public const string AreaTerrain = "Soil";
+        public const string AreaTerrain = "Concrete";
 
         /// <summary>Name of the game's own save the build writes before copying it into the fixtures folder.</summary>
         public const string BuildSaveName = "RescueStatueTests-master-build";

@@ -51,6 +51,11 @@ namespace RescueStatue.Steps
             "EatingSource", "EatingPathway", "TalkingSource", "TalkingPathway", "SightSource", "HearingSource",
         };
 
+        private static readonly HashSet<string> LimbTags = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ManipulationLimbCore", "MovingLimbCore",
+        };
+
         /// <summary>Injury defs tried in order; a part gets one it doesn't already have, so a new
         /// injury never merges into an old one.</summary>
         private static readonly string[] InjuryDefNames = { "Bruise", "Crush", "Scratch", "Stab", "Cut", "Burn" };
@@ -291,17 +296,12 @@ namespace RescueStatue.Steps
             }
         }
 
-        /// <summary>Removes the biggest limb whose loss lowers health without bleeding. Returns false
-        /// when no limb does.</summary>
+        /// <summary>Removes the first part, whole limbs before their bones (shallowest first, then
+        /// biggest), whose loss lowers health, stays inside the window and adds no bleeding. Returns
+        /// false when no part does.</summary>
         private static bool RemoveOneLimb(Pawn pawn, float lower)
         {
-            BodyPartRecord core = pawn.RaceProps.body.corePart;
-            List<BodyPartRecord> limbs = pawn.health.hediffSet.GetNotMissingParts(BodyPartHeight.Undefined, BodyPartDepth.Outside)
-                .Where(p => p != core && !SubtreeHasVital(p) && !SubtreeHasHediffs(pawn, p))
-                .OrderByDescending(p => p.def.GetMaxHealth(pawn))
-                .ToList();
-
-            foreach (BodyPartRecord part in limbs)
+            foreach (BodyPartRecord part in LimbCandidates(pawn))
             {
                 // As made first; then a fresh, treated wound in case only fresh losses count.
                 if (TryRemoveLimb(pawn, part, lower, fresh: false) || TryRemoveLimb(pawn, part, lower, fresh: true))
@@ -311,6 +311,81 @@ namespace RescueStatue.Steps
             }
 
             return false;
+        }
+
+        /// <summary>Parts under a limb root (a direct child of the core part carrying a limb tag)
+        /// that are present, hold no vital organ and carry no hediff, shallowest first.</summary>
+        private static List<BodyPartRecord> LimbCandidates(Pawn pawn)
+        {
+            BodyPartRecord core = pawn.RaceProps.body.corePart;
+            var found = new List<BodyPartRecord>();
+            if (core.parts != null)
+            {
+                foreach (BodyPartRecord root in core.parts)
+                {
+                    if (SubtreeHasTag(root, LimbTags) && !SubtreeHasVital(root))
+                    {
+                        Collect(root, found);
+                    }
+                }
+            }
+
+            return found
+                .Where(p => PartUsable(pawn, p) && !SubtreeHasHediffs(pawn, p))
+                .OrderBy(Depth)
+                .ThenByDescending(p => p.def.GetMaxHealth(pawn))
+                .ToList();
+        }
+
+        private static void Collect(BodyPartRecord part, List<BodyPartRecord> into)
+        {
+            into.Add(part);
+            if (part.parts != null)
+            {
+                foreach (BodyPartRecord child in part.parts)
+                {
+                    Collect(child, into);
+                }
+            }
+        }
+
+        private static int Depth(BodyPartRecord part)
+        {
+            int depth = 0;
+            for (BodyPartRecord p = part.parent; p != null; p = p.parent)
+            {
+                depth++;
+            }
+
+            return depth;
+        }
+
+        private static bool SubtreeHasTag(BodyPartRecord part, HashSet<string> tags)
+        {
+            if (part.def.tags != null && part.def.tags.Any(t => tags.Contains(t.defName)))
+            {
+                return true;
+            }
+
+            return part.parts != null && part.parts.Any(c => SubtreeHasTag(c, tags));
+        }
+
+        /// <summary>True when neither the part nor any part above it is missing, so a hediff can go
+        /// on it without the game logging "Tried to add health diff to missing part".</summary>
+        private static bool PartUsable(Pawn pawn, BodyPartRecord part)
+        {
+            for (BodyPartRecord p = part; p != null; p = p.parent)
+            {
+                foreach (Hediff h in pawn.health.hediffSet.hediffs)
+                {
+                    if (h is Hediff_MissingPart && h.Part == p)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         private static void RemoveAll(Pawn pawn, List<Hediff> hediffs)
@@ -330,6 +405,11 @@ namespace RescueStatue.Steps
         /// the window's bottom and added no bleeding. Returns whether it was kept.</summary>
         private static bool TryRemoveLimb(Pawn pawn, BodyPartRecord part, float lower, bool fresh)
         {
+            if (!PartUsable(pawn, part))
+            {
+                return false;
+            }
+
             float before = Health(pawn);
             float bleedBefore = pawn.health.hediffSet.BleedRateTotal;
             var missing = (Hediff_MissingPart)HediffMaker.MakeHediff(HediffDefOf.MissingBodyPart, pawn, part);
@@ -472,6 +552,11 @@ namespace RescueStatue.Steps
         /// <summary>Adds one injury and returns it, or null when the game merged or refused it.</summary>
         private static Hediff AddInjury(Pawn pawn, BodyPartRecord part, HediffDef def, float severity)
         {
+            if (part != null && !PartUsable(pawn, part))
+            {
+                return null;
+            }
+
             Hediff h = HediffMaker.MakeHediff(def, pawn, part);
             h.Severity = severity;
             pawn.health.AddHediff(h, part);
@@ -498,7 +583,7 @@ namespace RescueStatue.Steps
         {
             BodyPartRecord core = pawn.RaceProps.body.corePart;
             return pawn.health.hediffSet.GetNotMissingParts(BodyPartHeight.Undefined, BodyPartDepth.Outside)
-                .Where(p => p == core || !SubtreeHasVital(p))
+                .Where(p => (p == core || !SubtreeHasVital(p)) && PartUsable(pawn, p))
                 .OrderByDescending(p => pawn.health.hediffSet.GetPartHealth(p))
                 .ToList();
         }
