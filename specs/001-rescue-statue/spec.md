@@ -20,6 +20,16 @@ Unattended clarify run. The PRD (section 9) leaves these points for us to decide
 - Q: What kind of message and flash does a rescue show? → A: A normal (positive) message at the top-left of the screen, "<pawn> was pulled to safety by the Rescue Statue.", which jumps to the pawn when clicked. There's no letter in the letter stack. The flash is a short glow effect and sound on the spot where the pawn appears, with nothing where they vanished from.
 - Q: How do we make "no noticeable slowdown" testable? → A: The auto check runs at most once every 250 game ticks (about 4 seconds at normal speed) and only looks at the colony's own downed pawns on that map. Manual mode and a statue with no charges do no per-check work beyond the recharge timer.
 
+### Scenario review 2026-12-18
+
+The customer reviewed the plain-language list of what the mod will do and confirmed all five points marked **(scenario review)**, with no changes to the scenarios:
+
+1. Auto mode steps in at 10% health or less, or when a pawn would bleed to death within 2 in-game hours: **confirmed**.
+2. The statue is 2×2, and rescued pawns land on a free spot next to it: **confirmed**.
+3. The rescue ability only shows in manual mode: **confirmed**.
+4. A pawn being carried is not rescued until they are put down: **confirmed**.
+5. Auto mode skips pawns already in a bed or already by the statue; manual mode can still pick pawns in beds: **confirmed**, and she added that "bed" means **anything that counts as a bed**: beds, hospital beds, sleeping spots, and animal beds and animal sleeping spots. Recorded in FR-009, the edge cases and User Story 3, scenario 9.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Saving a downed colonist automatically (Priority: P1)
@@ -79,6 +89,7 @@ The statue only saves the colony's own people: colonists, slaves and colony anim
 6. **Given** manual mode with both toggles off, **When** the player targets a downed slave or colony animal, **Then** the rescue works.
 7. **Given** a downed prisoner, guest, enemy, or wild animal on the map, **When** the statue is in either mode, **Then** it never rescues them and they can't be targeted.
 8. **Given** Ideology is not active, **When** the player looks at the statue, **Then** the slave toggle is not shown, and the statue works normally for colonists and colony animals.
+9. **Given** auto mode with a charge, **When** a colonist is downed at 10% health or less lying in a sleeping spot, or a colony animal is downed at 10% health or less lying in an animal bed or animal sleeping spot, **Then** the statue does not rescue them; **and when** the statue is in manual mode, the player can still target and rescue them.
 
 ---
 
@@ -141,10 +152,10 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 ### Edge Cases
 
 - **No free space around the base**: the pawn lands on the nearest free, standable spot that can be walked to from the statue. It never lands inside a wall, on an impassable tile or off the map. If no such spot can be found at all, the rescue doesn't happen and no charge is spent.
-- **Pawn is being carried** (by an enemy, a friendly or anyone else) or is inside something (a bed is fine; a transport pod, cryptosleep casket or caravan is not): only pawns lying on the map count. A pawn being carried is not eligible until they are put down. *(Flagged for the scenario review: see Assumptions.)*
+- **Pawn is being carried** (by an enemy, a friendly or anyone else) or is inside something (a bed is fine; a transport pod, cryptosleep casket or caravan is not): only pawns lying on the map count. A pawn being carried is not eligible until they are put down. *(Confirmed in the scenario review.)*
 - **Pawn dies** before the statue's check: corpses are never rescued and no charge is spent.
 - **Pawn is already next to the statue**: they are still eligible (the rule is "downed and close to death"), but a pawn already within the statue's landing area (within 2 tiles of it) is skipped by auto mode so it doesn't waste a charge moving them a step.
-- **Pawn in a medical bed** being treated: auto mode skips pawns lying in a bed, so it never drags a patient out of the hospital. Manual mode can still pick them.
+- **Pawn in a bed** being treated or resting: auto mode skips pawns lying in anything that counts as a bed (beds, hospital beds, sleeping spots, animal beds and animal sleeping spots), so it never drags a patient out of the hospital. Manual mode can still pick them.
 - **Same pawn twice**: a rescued pawn who is still at 10% health or less is next to the statue, so auto mode won't rescue them again (see above).
 - **Statue is unfinished, being moved or minified**: it rescues nobody and the cooldown doesn't run while it's packed up. Reinstalling it keeps its charges, upgrades, mode and toggles.
 - **Statue destroyed or deconstructed**: deconstructing returns materials the way any building does in the game, including the share of any installed upgrades' materials; a destroyed statue returns nothing extra. *(We decide; see Assumptions.)*
@@ -172,7 +183,7 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 
 - **FR-007**: In auto mode the statue MUST, once every 250 game ticks (about 4 seconds at normal speed), rescue each eligible pawn who is close to death, one charge each, lowest overall health first, while it has charges. "Close to death" means overall health (as on the pawn's Health tab) of 10% or less, **or** less than 2 in-game hours until death from bleeding by the game's own estimate.
 - **FR-008**: In auto mode, slaves MUST be skipped when the slave toggle is off, and colony animals MUST be skipped when the animal toggle is off. Colonists MUST always be included.
-- **FR-009**: Auto mode MUST skip pawns already within the statue's landing area (within 2 tiles of the statue) and pawns lying in a bed.
+- **FR-009**: Auto mode MUST skip pawns already within the statue's landing area (within 2 tiles of the statue) and pawns lying in anything the game counts as a bed (beds, hospital beds, sleeping spots, animal beds and animal sleeping spots). Manual mode MUST still allow targeting them.
 
 **Manual mode**
 
@@ -237,7 +248,7 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 
 ## Assumptions
 
-These fill the gaps the PRD (section 9) left to us. Items marked **(scenario review)** are ones the customer should confirm when she reviews the scenarios.
+These fill the gaps the PRD (section 9) left to us. Items marked **(scenario review)** were confirmed by the customer in the scenario review on 2026-12-18 (see Clarifications).
 
 - **"10% health" (scenario review)**: overall health as shown on the pawn's Health tab, 10% or less, **or** the game's "bleeding out: death in …" estimate is under 2 in-game hours. Without the second part, a pawn dying mostly from blood loss could die before the first figure reaches 10%. See Clarifications.
 - **Statue size (scenario review)**: 2×2, like a large sculpture.
@@ -245,7 +256,7 @@ These fill the gaps the PRD (section 9) left to us. Items marked **(scenario rev
 - **Several pawns at once**: lowest overall health is rescued first (PRD's assumption).
 - **No free space**: nearest free, standable spot (PRD's assumption). If none at all, no rescue and no charge spent.
 - **Carried pawns (scenario review)**: a pawn being carried (for example by a kidnapper) is not on the ground and is not rescued until dropped. Rescuing pawns out of a kidnapper's arms would be a bigger feature.
-- **Pawns in beds and pawns already at the statue (scenario review)**: auto mode skips them so it never wastes a charge or pulls a patient out of the hospital. Manual mode can still pick pawns in beds.
+- **Pawns in beds and pawns already at the statue (scenario review)**: auto mode skips them so it never wastes a charge or pulls a patient out of the hospital. "Bed" means anything that counts as a bed, including sleeping spots and animal beds (the customer's addition). Manual mode can still pick pawns in beds.
 - **Upgrade grants a charge**: "+1 charge" means a higher maximum and one extra charge right away.
 - **Cooldown change on upgrade**: recharge time already passed carries over to the new, shorter cooldown.
 - **Refunds (we decide)**: deconstructing the statue returns materials at the game's normal deconstruction rate, counting installed upgrades' materials as part of its cost. A destroyed statue returns what any destroyed building does.
