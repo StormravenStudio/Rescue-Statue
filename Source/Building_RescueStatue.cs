@@ -329,6 +329,12 @@ namespace RescueStatue
         public override void TickRare()
         {
             base.TickRare();
+            if (!Spawned)
+            {
+                // Packed up (held by a MinifiedThing): no recharge, no upgrade work (research R3).
+                return;
+            }
+
             TryInstallUpgrade();
             TickRecharge();
             DoAutoCheck();
