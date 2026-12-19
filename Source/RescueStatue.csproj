@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- RimWorld 1.7 only (net10.0, .NET 10 CLR). The DLL goes straight into the
+       mod's Assemblies/ folder: no LoadFolders.xml, no version folders. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>RescueStatue</RootNamespace>
+    <AssemblyName>RescueStatue</AssemblyName>
+
+    <OutputPath>..\Assemblies\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+
+    <!-- Avoids stray .pdb files that can trip up RimWorld's assembly loader -->
+    <DebugType>none</DebugType>
+    <!-- .NET Core builds emit a .deps.json; RimWorld doesn't need it -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+
+  <!-- Harmony 3.0, compile-time only: the Harmony mod (a hard dependency in
+       About.xml) supplies 0Harmony.dll at runtime. A 1.7 build compiled against
+       Harmony 2.x fails to load under the Harmony mod's 3.0. Override
+       HarmonyModPath in E:\RimWorldDev\Directory.Build.props if the Workshop
+       folder moves. -->
+  <PropertyGroup>
+    <HarmonyModPath Condition="'$(HarmonyModPath)' == ''">$(RimWorldPath)\..\..\workshop\content\294100\2009463077</HarmonyModPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony">
+      <HintPath>$(HarmonyModPath)\1.7\Assemblies\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- The game's own DLLs, compile-time only. -->
+  <ItemGroup>
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4984-unstable" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <RimWorldModsPath Condition="'$(RimWorldModsPath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Mods</RimWorldModsPath>
+    <ModPublishDir>$(RimWorldModsPath)\$(AssemblyName)</ModPublishDir>
+  </PropertyGroup>
+
+  <!-- Copies the mod into the game's Mods folder after every build. -->
+  <Target Name="PublishToModsFolder" AfterTargets="Build">
+    <ItemGroup>
+      <AboutFiles Include="$(ProjectDir)..\About\**\*.*" />
+      <AssemblyFiles Include="$(ProjectDir)..\Assemblies\**\*.*" />
+      <DefsFiles Include="$(ProjectDir)..\Defs\**\*.*" />
+      <TextureFiles Include="$(ProjectDir)..\Textures\**\*.*" />
+      <PatchesFiles Include="$(ProjectDir)..\Patches\**\*.*" />
+      <LanguagesFiles Include="$(ProjectDir)..\Languages\**\*.*" />
+      <!-- The steps project's source and build folders stay behind; Pickle only
+           needs Features, Fixtures and the step DLLs in Pickle/Assemblies. -->
+      <PickleFiles Include="$(ProjectDir)..\Pickle\**\*.*" Exclude="$(ProjectDir)..\Pickle\Steps\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AboutFiles)" DestinationFolder="$(ModPublishDir)\About\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(AssemblyFiles)" DestinationFolder="$(ModPublishDir)\Assemblies\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DefsFiles)" DestinationFolder="$(ModPublishDir)\Defs\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(TextureFiles)" DestinationFolder="$(ModPublishDir)\Textures\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PatchesFiles)" DestinationFolder="$(ModPublishDir)\Patches\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LanguagesFiles)" DestinationFolder="$(ModPublishDir)\Languages\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <!-- Pickle in-game tests: only the Pickle mod reads this folder; players never see it run. -->
+    <Copy SourceFiles="@(PickleFiles)" DestinationFolder="$(ModPublishDir)\Pickle\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -4,6 +4,15 @@ obj/
 *.user
 *.suo
 
+# Build artefacts next to the shipped DLLs. Assemblies/RescueStatue.dll and
+# Pickle/Assemblies/*.dll stay tracked.
+Assemblies/*.pdb
+Assemblies/*.deps.json
+Pickle/Assemblies/*.pdb
+Pickle/Assemblies/*.deps.json
+Pickle/Steps/bin/
+Pickle/Steps/obj/
+
 # Visual Studio / VS Code
 .vs/
 

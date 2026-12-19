@@ -35,11 +35,11 @@ description: "Task list for Rescue Statue (spec 001)"
 
 **Purpose**: projects that build, an empty mod that loads.
 
-- [ ] T001 Create `Source/RescueStatue.csproj`: `net10.0` only, LangVersion latest, `Krafs.Rimworld.Ref` 1.7.4984-unstable (ExcludeAssets runtime), Harmony 3.0 referenced from the Harmony mod's 1.7 assembly with `Private=false`, output `..\Assemblies\`, no `AppendTargetFrameworkToOutputPath`. Copy the 1.7 half of TattooMagic's csproj (`E:/RimWorldDev/TattooMagic/`), including the post-build copy of About, Assemblies, Defs, Languages, Textures and Pickle to `$(RimWorldModsPath)/RescueStatue` using `E:/RimWorldDev/Directory.Build.props`. Delete `Source/.gitkeep`.
-- [ ] T002 [P] Check `About/About.xml`: supportedVersions lists only 1.7, Harmony (brrainz.harmony) is a dependency and loads before this mod, packageId matches the repo. Fix only what's wrong.
-- [ ] T003 [P] Add `Assemblies/` build artefacts other than `RescueStatue.dll` (pdb, deps.json) and `Pickle/Steps/bin|obj` to `.gitignore` if not already covered; `Assemblies/RescueStatue.dll` and `Pickle/Assemblies/*.dll` are shipped/used and stay tracked per the studio convention in TattooMagic.
-- [ ] T004 Create `Pickle/Steps/RescueStatueSteps.csproj` from `E:/RimWorldDev/_studio/templates/pickle-steps/ReproSteps.csproj`: `net10.0`, references the game, Pickle's 1.7 assembly and `..\..\Assemblies\RescueStatue.dll` (all `Private=false`), output `..\Assemblies\`. Add an empty `Pickle/Steps/CommonSteps.cs` with the namespace and the `OnMain` helper pattern from the template README.
-- [ ] T005 `dotnet build` both projects (quickstart.md, "Build"): 0 errors.
+- [x] T001 Create `Source/RescueStatue.csproj`: `net10.0` only, LangVersion latest, `Krafs.Rimworld.Ref` 1.7.4984-unstable (ExcludeAssets runtime), Harmony 3.0 referenced from the Harmony mod's 1.7 assembly with `Private=false`, output `..\Assemblies\`, no `AppendTargetFrameworkToOutputPath`. Copy the 1.7 half of TattooMagic's csproj (`E:/RimWorldDev/TattooMagic/`), including the post-build copy of About, Assemblies, Defs, Languages, Textures and Pickle to `$(RimWorldModsPath)/RescueStatue` using `E:/RimWorldDev/Directory.Build.props`. Delete `Source/.gitkeep`.
+- [x] T002 [P] Check `About/About.xml`: supportedVersions lists only 1.7, Harmony (brrainz.harmony) is a dependency and loads before this mod, packageId matches the repo. Fix only what's wrong.
+- [x] T003 [P] Add `Assemblies/` build artefacts other than `RescueStatue.dll` (pdb, deps.json) and `Pickle/Steps/bin|obj` to `.gitignore` if not already covered; `Assemblies/RescueStatue.dll` and `Pickle/Assemblies/*.dll` are shipped/used and stay tracked per the studio convention in TattooMagic.
+- [x] T004 Create `Pickle/Steps/RescueStatueSteps.csproj` from `E:/RimWorldDev/_studio/templates/pickle-steps/ReproSteps.csproj`: `net10.0`, references the game, Pickle's 1.7 assembly and `..\..\Assemblies\RescueStatue.dll` (all `Private=false`), output `..\Assemblies\`. Add an empty `Pickle/Steps/CommonSteps.cs` with the namespace and the `OnMain` helper pattern from the template README.
+- [x] T005 `dotnet build` both projects (quickstart.md, "Build"): 0 errors.
 
 ---
 
