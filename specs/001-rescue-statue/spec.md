@@ -8,6 +8,18 @@
 
 **Input**: User description: "Rescue Statue, the whole v1 mod. Source of truth: docs/PRD.md (Status: Approved by the customer on 2026-12-18). A tree-of-life statue, made at the sculptor's table by an Artistic 7+ colonist for 500 stone, 500 silver and 50 jade, one per map, that teleports downed colonists, slaves and colony animals anywhere on the map to its base: automatically at 10% health or less (auto mode, with on/off toggles for slaves and colony animals), or any eligible downed pawn the player picks (manual mode, toggles ignored). It only moves them, never heals. 2 charges and a 3-day cooldown, charges return one at a time; three upgrades in order (500 silver, 200 gold, 200 jade), each hauled to the statue by a colonist, each adding +1 charge, taking half a day off the cooldown and changing the look (brown tree, silver tree, silver with gold lines, silver with gold lines and green swirls)."
 
+## Clarifications
+
+### Session 2026-12-18
+
+Unattended clarify run. The PRD (section 9) leaves these points for us to decide, so the dev side answered them. None needed the customer's answer before planning. The ones marked **(scenario review)** go to the customer to confirm in step 3.
+
+- Q: What counts as "10% health or less" for auto mode, given that a pawn bleeding out can die while their overall health still looks high? → A: A pawn is "close to death" when their overall health (the figure on the pawn's Health tab) is 10% or less, **or** the game says they will bleed to death in under 2 in-game hours. **(scenario review)**
+- Q: How big is the statue, and where exactly does a rescued pawn land? → A: The statue is 2×2, like a large sculpture. The pawn lands on a random free, standable spot touching the statue. If there isn't one, they land on the nearest free, standable spot that can be walked to from the statue. The "landing area" that auto mode skips is anywhere within 2 tiles of the statue. **(scenario review: size)**
+- Q: Can the rescue ability also be used while the statue is in auto mode? → A: No. The ability appears only in manual mode, as the PRD describes; in auto mode the statue decides by itself. **(scenario review)**
+- Q: What kind of message and flash does a rescue show? → A: A normal (positive) message at the top-left of the screen, "<pawn> was pulled to safety by the Rescue Statue.", which jumps to the pawn when clicked. There's no letter in the letter stack. The flash is a short glow effect and sound on the spot where the pawn appears, with nothing where they vanished from.
+- Q: How do we make "no noticeable slowdown" testable? → A: The auto check runs at most once every 250 game ticks (about 4 seconds at normal speed) and only looks at the colony's own downed pawns on that map. Manual mode and a statue with no charges do no per-check work beyond the recharge timer.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Saving a downed colonist automatically (Priority: P1)
@@ -21,7 +33,8 @@ A player has built the Rescue Statue in their base and left it in auto mode. Dur
 **Acceptance Scenarios**:
 
 1. **Given** a finished statue in auto mode with at least one charge, **When** a colonist anywhere on the same map is downed with health at 10% or less, **Then** within a few seconds of game time the colonist is moved to a free spot next to the statue's base and the statue has one charge fewer.
-2. **Given** a downed colonist whose health is above 10%, **When** the statue is in auto mode, **Then** the statue does not rescue them, and does so as soon as their health falls to 10% or less while still downed (if a charge is left).
+2. **Given** a downed colonist whose health is above 10% and who is not about to bleed to death, **When** the statue is in auto mode, **Then** the statue does not rescue them, and does so as soon as their health falls to 10% or less while still downed (if a charge is left).
+7. **Given** a downed colonist whose overall health is above 10% but who will bleed to death in under 2 in-game hours by the game's estimate, **When** the statue is in auto mode with a charge, **Then** the colonist is rescued at the next check.
 3. **Given** a rescue has just happened, **When** the pawn arrives, **Then** a flash is shown where they appear and a message names the pawn who was saved.
 4. **Given** a rescued pawn had wounds, bleeding and blood loss before the rescue, **When** they arrive at the statue, **Then** their wounds, bleeding, blood loss, other conditions, needs and equipment are exactly the same as before, and they are still downed.
 5. **Given** the statue has no charges left, **When** a colonist goes down at 10% health or less, **Then** nothing happens until a charge comes back; if the colonist is still downed and eligible then, they are rescued.
@@ -44,6 +57,7 @@ The player switches the statue to manual mode. When someone goes down, the playe
 3. **Given** a statue with no charges, **When** the player looks at the rescue ability, **Then** it can't be used and says why (no charges, and how long until the next one).
 4. **Given** the player is choosing a target, **When** they point at a pawn that isn't eligible (standing up, a prisoner, guest, enemy, wild animal or corpse), **Then** that pawn can't be chosen.
 5. **Given** the statue is in manual mode, **When** the player clicks the mode toggle, **Then** it switches to auto mode (and back again on the next click), and the toggle shows which mode is active.
+6. **Given** the statue is in auto mode, **When** the player selects it, **Then** the rescue ability is not shown.
 
 ---
 
@@ -126,10 +140,10 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 
 ### Edge Cases
 
-- **No free space around the base**: the pawn lands on the nearest free, standable spot to the statue. It never lands inside a wall, on an impassable tile or off the map. If no such spot can be found at all, the rescue doesn't happen and no charge is spent.
+- **No free space around the base**: the pawn lands on the nearest free, standable spot that can be walked to from the statue. It never lands inside a wall, on an impassable tile or off the map. If no such spot can be found at all, the rescue doesn't happen and no charge is spent.
 - **Pawn is being carried** (by an enemy, a friendly or anyone else) or is inside something (a bed is fine; a transport pod, cryptosleep casket or caravan is not): only pawns lying on the map count. A pawn being carried is not eligible until they are put down. *(Flagged for the scenario review: see Assumptions.)*
 - **Pawn dies** before the statue's check: corpses are never rescued and no charge is spent.
-- **Pawn is already next to the statue**: they are still eligible (the rule is "downed and close to death"), but a pawn already within the statue's landing area is skipped by auto mode so it doesn't waste a charge moving them a step.
+- **Pawn is already next to the statue**: they are still eligible (the rule is "downed and close to death"), but a pawn already within the statue's landing area (within 2 tiles of it) is skipped by auto mode so it doesn't waste a charge moving them a step.
 - **Pawn in a medical bed** being treated: auto mode skips pawns lying in a bed, so it never drags a patient out of the hospital. Manual mode can still pick them.
 - **Same pawn twice**: a rescued pawn who is still at 10% health or less is next to the statue, so auto mode won't rescue them again (see above).
 - **Statue is unfinished, being moved or minified**: it rescues nobody and the cooldown doesn't run while it's packed up. Reinstalling it keeps its charges, upgrades, mode and toggles.
@@ -156,22 +170,22 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 
 **Auto mode**
 
-- **FR-007**: In auto mode the statue MUST, at least every few seconds of game time, rescue each eligible pawn whose overall health is 10% or less, one charge each, lowest health first, while it has charges.
+- **FR-007**: In auto mode the statue MUST, once every 250 game ticks (about 4 seconds at normal speed), rescue each eligible pawn who is close to death, one charge each, lowest overall health first, while it has charges. "Close to death" means overall health (as on the pawn's Health tab) of 10% or less, **or** less than 2 in-game hours until death from bleeding by the game's own estimate.
 - **FR-008**: In auto mode, slaves MUST be skipped when the slave toggle is off, and colony animals MUST be skipped when the animal toggle is off. Colonists MUST always be included.
-- **FR-009**: Auto mode MUST skip pawns already within the statue's landing area and pawns lying in a bed.
+- **FR-009**: Auto mode MUST skip pawns already within the statue's landing area (within 2 tiles of the statue) and pawns lying in a bed.
 
 **Manual mode**
 
-- **FR-010**: In manual mode the statue MUST offer a rescue ability that lets the player click any eligible pawn anywhere on the map, whatever their health and whatever the toggles say.
+- **FR-010**: In manual mode, and only in manual mode, the statue MUST offer a rescue ability that lets the player click any eligible pawn anywhere on the map, whatever their health and whatever the toggles say.
 - **FR-011**: In manual mode the statue MUST NOT rescue anyone by itself.
 - **FR-012**: When the statue has no charges, the rescue ability MUST be disabled and say why, including the time until the next charge.
 - **FR-013**: A toggle on the statue MUST switch between auto and manual mode and show the current mode.
 
 **The rescue**
 
-- **FR-014**: A rescue MUST move the pawn to a free, standable spot next to the statue's base, or the nearest such spot if the base is surrounded, and never into a wall, an impassable spot or off the map.
+- **FR-014**: A rescue MUST move the pawn to a random free, standable spot touching the statue's 2×2 footprint. If there isn't one, it MUST use the nearest free, standable spot that can be walked to from the statue. It MUST never place the pawn in a wall, on an impassable spot or off the map.
 - **FR-015**: A rescue MUST NOT change the pawn's health in any way: wounds, bleeding, blood loss, diseases and other conditions, needs, equipment and downed state stay as they were.
-- **FR-016**: Each rescue MUST show a flash where the pawn appears and a message naming the rescued pawn.
+- **FR-016**: Each rescue MUST play a short glow effect and sound on the spot where the pawn appears (nothing where they vanished from), and show a positive top-left message naming the pawn ("<pawn> was pulled to safety by the Rescue Statue.") that jumps to the pawn when clicked. No letter is sent.
 - **FR-017**: A charge MUST be spent only when the pawn was actually moved.
 
 **Charges and cooldown**
@@ -219,13 +233,15 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 - **SC-006**: Charges and cooldown match the table in FR-018 at every stage, and exactly one charge returns per cooldown period.
 - **SC-007**: A second statue can be placed on the same map 0 times.
 - **SC-008**: After a save and load, every piece of statue state listed in FR-025 is unchanged.
-- **SC-009**: The statue keeps the colony's frame rate steady: having it on the map with auto mode on causes no noticeable slowdown in a normal-size colony.
+- **SC-009**: The statue keeps the colony's frame rate steady: the auto check runs at most once every 250 game ticks and only looks at the colony's own downed pawns on that map. Manual mode and a statue with no charges do no per-check work beyond the recharge timer. A manual check confirms there's no visible slowdown in a normal-size colony.
 
 ## Assumptions
 
 These fill the gaps the PRD (section 9) left to us. Items marked **(scenario review)** are ones the customer should confirm when she reviews the scenarios.
 
-- **"10% health" (scenario review)**: we use the pawn's overall health percentage as the game itself calculates it (the same figure the game uses for "how close to death" across all body parts). A pawn dying mostly from blood loss can die before this figure reaches 10%; we keep the PRD's rule as written and raise this with the customer in the scenario review.
+- **"10% health" (scenario review)**: overall health as shown on the pawn's Health tab, 10% or less, **or** the game's "bleeding out: death in …" estimate is under 2 in-game hours. Without the second part, a pawn dying mostly from blood loss could die before the first figure reaches 10%. See Clarifications.
+- **Statue size (scenario review)**: 2×2, like a large sculpture.
+- **Rescue ability only in manual mode (scenario review)**: as the PRD describes; auto mode has no button.
 - **Several pawns at once**: lowest overall health is rescued first (PRD's assumption).
 - **No free space**: nearest free, standable spot (PRD's assumption). If none at all, no rescue and no charge spent.
 - **Carried pawns (scenario review)**: a pawn being carried (for example by a kidnapper) is not on the ground and is not rescued until dropped. Rescuing pawns out of a kidnapper's arms would be a bigger feature.
@@ -236,7 +252,7 @@ These fill the gaps the PRD (section 9) left to us. Items marked **(scenario rev
 - **Mod options**: none in v1. The numbers live in the mod's data files so they're easy to change later; we'll ask the customer only if she wants in-game options.
 - **"500 stone (any kind)"** means 500 stone blocks of one stone type, which affects the statue's beauty and hit points like other sculptures but not its look, which is set by the upgrade stage.
 - **Quality**: the statue gets a quality like any sculpture; it only affects beauty.
-- **Auto checks** happen every few seconds of game time rather than every moment, to keep the game fast. 5 seconds is the most a pawn waits.
+- **Auto checks** happen every 250 game ticks (about 4 seconds at normal speed) rather than every moment, to keep the game fast. 5 seconds is the most a pawn waits.
 - **Days** are in-game days.
 - **Combat Extended**: to be checked during planning that "downed" and overall health behave the same there (PRD section 7). Not required for v1 to work.
 - **Art**: the four looks are original textures made for this mod.
