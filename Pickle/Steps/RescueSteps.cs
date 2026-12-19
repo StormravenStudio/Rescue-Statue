@@ -258,9 +258,11 @@ namespace RescueStatue.Steps
                 Pawn carried = RequirePawn(ctx, carriedName).Pawn;
                 ctx.Require(carrier.Spawned && !carrier.Downed && carrier.carryTracker != null, $"\"{carrierName}\" can't carry anything: {DescribePawn(carrier)}");
                 ctx.Require(carried.Spawned, $"\"{carriedName}\" is not on the map: {DescribePawn(carried)}");
+                // A carried thing must not be on the map: despawn first, as the vanilla carry job does.
+                carried.DeSpawn();
                 bool started = carrier.carryTracker.TryStartCarry(carried);
                 ctx.Require(started && carrier.carryTracker.CarriedThing == carried && !carried.Spawned,
-                    $"\"{carrierName}\" did not pick up \"{carriedName}\": {DescribePawn(carried)}");
+                    $"\"{carrierName}\" did not pick up \"{carriedName}\" (started={started}, carried thing={carrier.carryTracker.CarriedThing?.LabelShort ?? "none"}): {DescribePawn(carried)}");
             });
         }
 

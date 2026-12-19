@@ -729,7 +729,13 @@ Feature: Rescue Statue
   @edge @us1 @master-save
   Scenario: Edge - every rescue lands the pawn on a standable cell inside the map
     Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
-    And a downed colony-animal "Rex" lies 42 cells east of the statue with health below 10%
+    And a downed colonist "Ben" lies 42 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" lies on a free standable cell next to the statue
-    And "Rex" lies on a free standable cell next to the statue
+    And "Ben" lies on a free standable cell next to the statue
+
+  @edge @us3 @master-save
+  Scenario: Edge - a rescued colony animal lands on a standable cell inside the map
+    Given a downed colony-animal "Rex" lies 42 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Rex" lies on a free standable cell next to the statue
