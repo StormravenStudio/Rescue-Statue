@@ -93,13 +93,16 @@ namespace RescueStatue
         }
 
         /// <summary>
-        /// The kind check of research R4. Colonists for now; slaves (Ideology) and colony animals,
-        /// with their auto-mode toggles, are added in US3 (T034).
+        /// The kind check of research R4: slaves (Ideology), free colonists and colony animals.
+        /// Auto mode also honours the slave and animal toggles; manual mode ignores them.
         /// </summary>
         private static bool IsEligibleKind(Pawn p, Building_RescueStatue s, bool manual)
         {
-            // Extension point (US3, T034): slave check first, because IsColonist is true for some
-            // slaves: ModsConfig.IdeologyActive && p.IsSlaveOfColony, and in auto mode s.RescueSlaves.
+            // Slave first, because IsColonist is true for some slaves.
+            if (ModsConfig.IdeologyActive && p.IsSlaveOfColony)
+            {
+                return manual || s.RescueSlaves;
+            }
 
             // Colonist: a free, non-slave colonist. Quest lodgers count as guests.
             if (p.IsFreeNonSlaveColonist && !p.IsQuestLodger())
@@ -107,8 +110,12 @@ namespace RescueStatue
                 return true;
             }
 
-            // Extension point (US3, T034): colony animal: p.RaceProps.Animal && p.Faction == Faction.OfPlayer,
-            // and in auto mode s.RescueAnimals.
+            // Colony animal.
+            if (p.RaceProps != null && p.RaceProps.Animal && p.Faction == Faction.OfPlayer)
+            {
+                return manual || s.RescueAnimals;
+            }
+
             return false;
         }
 

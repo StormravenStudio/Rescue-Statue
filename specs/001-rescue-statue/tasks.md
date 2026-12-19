@@ -98,9 +98,9 @@ description: "Task list for Rescue Statue (spec 001)"
 
 ### Implementation for User Story 2
 
-- [ ] T024 [US2] In `Source/Building_RescueStatue.cs`, add public `TryRescueManual(Pawn p)` (contracts/test-hooks.md): false unless `mode == Manual`, `charges > 0` and `RescueUtility.IsEligible(p, this, manual: true)`; then `TrySpendChargeFor(p)`.
-- [ ] T025 [US2] In `Source/Building_RescueStatue.cs`, override `GetGizmos()` (after `base.GetGizmos()`, only for a spawned player-faction statue) with gizmo 1 **Mode** (`Command_Action`, icon ModeAuto/ModeManual, label/desc from Keyed, flips `mode`) and gizmo 2 **Rescue** (`Command_Target`, shown only in Manual, targeting parameters and validator exactly as contracts/gizmos-and-text.md "Rescue targeting", action calls `TryRescueManual`; disabled with `RescueStatue_NoCharges` and `TicksToNextCharge.ToStringTicksToPeriod()` when `charges == 0`). Add a dev-mode-only gizmo that calls `DebugSetCharges` (refill / empty).
-- [ ] T026 [US2] Create `Pickle/Steps/ManualSteps.cs` with the custom steps the QA Analyst lists for US2: switch mode, call `TryRescueManual`, find the gizmos of a statue and assert whether a `Command_Target` is present, read its disabled reason, invoke the Mode gizmo's action.
+- [x] T024 [US2] In `Source/Building_RescueStatue.cs`, add public `TryRescueManual(Pawn p)` (contracts/test-hooks.md): false unless `mode == Manual`, `charges > 0` and `RescueUtility.IsEligible(p, this, manual: true)`; then `TrySpendChargeFor(p)`.
+- [x] T025 [US2] In `Source/Building_RescueStatue.cs`, override `GetGizmos()` (after `base.GetGizmos()`, only for a spawned player-faction statue) with gizmo 1 **Mode** (`Command_Action`, icon ModeAuto/ModeManual, label/desc from Keyed, flips `mode`) and gizmo 2 **Rescue** (`Command_Target`, shown only in Manual, targeting parameters and validator exactly as contracts/gizmos-and-text.md "Rescue targeting", action calls `TryRescueManual`; disabled with `RescueStatue_NoCharges` and `TicksToNextCharge.ToStringTicksToPeriod()` when `charges == 0`). Add a dev-mode-only gizmo that calls `DebugSetCharges` (refill / empty).
+- [x] T026 [US2] Create `Pickle/Steps/ManualSteps.cs` with the custom steps the QA Analyst lists for US2: switch mode, call `TryRescueManual`, find the gizmos of a statue and assert whether a `Command_Target` is present, read its disabled reason, invoke the Mode gizmo's action.
 - [ ] T027 [US2] Build both projects; the test-engineer runs the US2 scenarios. Record results.
 
 **Checkpoint**: User Stories 1 and 2 both work.

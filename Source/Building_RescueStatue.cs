@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Text;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace RescueStatue
@@ -157,6 +159,122 @@ namespace RescueStatue
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// What the Rescue button does once a pawn is picked: only in manual mode, with a charge
+        /// left and an eligible pawn (any health). Returns whether the pawn was moved.
+        /// </summary>
+        public bool TryRescueManual(Pawn p)
+        {
+            if (!Spawned || mode != RescueMode.Manual || charges <= 0 || !RescueUtility.IsEligible(p, this, manual: true))
+            {
+                return false;
+            }
+
+            return TrySpendChargeFor(p);
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Gizmos and inspect text (contracts/gizmos-and-text.md)
+        // ---------------------------------------------------------------------------------
+
+        private static Texture2D modeAutoIcon;
+        private static Texture2D modeManualIcon;
+        private static Texture2D rescueIcon;
+
+        private static Texture2D ModeAutoIcon => modeAutoIcon ?? (modeAutoIcon = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ModeAuto"));
+
+        private static Texture2D ModeManualIcon => modeManualIcon ?? (modeManualIcon = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ModeManual"));
+
+        private static Texture2D RescueIcon => rescueIcon ?? (rescueIcon = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/Rescue"));
+
+        private static string ModeLabel(RescueMode m) => (m == RescueMode.Auto ? "RescueStatue_Mode_Auto" : "RescueStatue_Mode_Manual").Translate();
+
+        public override IEnumerable<Gizmo> GetGizmos()
+        {
+            foreach (Gizmo g in base.GetGizmos())
+            {
+                yield return g;
+            }
+
+            if (!Spawned || Faction != Faction.OfPlayer)
+            {
+                yield break;
+            }
+
+            yield return new Command_Action
+            {
+                defaultLabel = "RescueStatue_Command_Mode".Translate(ModeLabel(mode)),
+                defaultDesc = "RescueStatue_Command_ModeDesc".Translate(),
+                icon = mode == RescueMode.Auto ? ModeAutoIcon : ModeManualIcon,
+                action = () => mode = mode == RescueMode.Auto ? RescueMode.Manual : RescueMode.Auto,
+            };
+
+            if (mode == RescueMode.Manual)
+            {
+                var rescue = new Command_Target
+                {
+                    defaultLabel = "RescueStatue_Command_Rescue".Translate(),
+                    defaultDesc = "RescueStatue_Command_RescueDesc".Translate(),
+                    icon = RescueIcon,
+                    targetingParams = new TargetingParameters
+                    {
+                        canTargetPawns = true,
+                        canTargetBuildings = false,
+                        canTargetItems = false,
+                        mapObjectTargetsMustBeAutoAttackable = false,
+                        validator = t => t.Thing is Pawn p && RescueUtility.IsEligible(p, this, manual: true),
+                    },
+                    action = t =>
+                    {
+                        if (t.Thing is Pawn p)
+                        {
+                            TryRescueManual(p);
+                        }
+                    },
+                };
+                if (charges <= 0)
+                {
+                    rescue.Disable("RescueStatue_NoCharges".Translate(TicksToNextCharge.ToStringTicksToPeriod()));
+                }
+
+                yield return rescue;
+            }
+
+            if (Prefs.DevMode)
+            {
+                yield return new Command_Action
+                {
+                    defaultLabel = "Dev: refill / empty charges",
+                    defaultDesc = "Dev mode only. Sets the charges to the maximum, or to 0 when already full.",
+                    action = () => DebugSetCharges(charges >= MaxCharges ? 0 : MaxCharges),
+                };
+            }
+        }
+
+        /// <summary>Base text, then stage, charges, next charge or recharge time, and mode.</summary>
+        public override string GetInspectString()
+        {
+            var sb = new StringBuilder();
+            string baseText = base.GetInspectString();
+            if (!baseText.NullOrEmpty())
+            {
+                sb.AppendLine(baseText);
+            }
+
+            RescueStatueStage st = CurrentStageDef;
+            if (st != null)
+            {
+                sb.AppendLine("RescueStatue_Inspect_Stage".Translate(st.labelKey.Translate()));
+            }
+
+            sb.AppendLine("RescueStatue_Inspect_Charges".Translate(charges, MaxCharges));
+            sb.AppendLine(charges < MaxCharges
+                ? "RescueStatue_Inspect_NextCharge".Translate(TicksToNextCharge.ToStringTicksToPeriod())
+                : "RescueStatue_Inspect_Cooldown".Translate(CooldownTicks.ToStringTicksToPeriod()));
+            sb.Append("RescueStatue_Inspect_Mode".Translate(ModeLabel(mode)));
+            return sb.ToString();
         }
 
         // ---------------------------------------------------------------------------------
