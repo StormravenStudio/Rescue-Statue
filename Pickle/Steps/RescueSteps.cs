@@ -173,7 +173,9 @@ namespace RescueStatue.Steps
                         pawn.jobs.posture = PawnPosture.LayingInBed;
                     }
 
-                    ctx.Require(RestUtility.CurrentBed(pawn) != null, $"{DescribePawn(pawn)} is not in the {furniture} (CurrentBed is null)");
+                    // "In a bed" as the mod defines it (research R5): CurrentBed is set, or a Building_Bed covers the pawn's cell.
+                    bool inBedByRule = RestUtility.CurrentBed(pawn) != null || pawn.Position.GetThingList(map).OfType<Building_Bed>().Any();
+                    ctx.Require(inBedByRule, $"{DescribePawn(pawn)} is not in the {furniture} (no CurrentBed and no bed on {DescribeCell(pawn.Position)})");
                 }
 
                 ctx.Require(pawn.Spawned && pawn.Position == cell, $"{DescribePawn(pawn)} is no longer at {DescribeCell(cell)} after being downed");
