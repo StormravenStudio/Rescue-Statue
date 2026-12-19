@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Rescue Statue, the whole v1 mod. Source of truth: docs/PRD.md (Status: Approved by the customer on 2026-12-18). A tree-of-life statue, made at the sculptor's table by an Artistic 7+ colonist for 500 stone, 500 silver and 50 jade, one per map, that teleports downed colonists, slaves and colony animals anywhere on the map to its base: automatically at 10% health or less (auto mode, with on/off toggles for slaves and colony animals), or any eligible downed pawn the player picks (manual mode, toggles ignored). It only moves them, never heals. 2 charges and a 3-day cooldown, charges return one at a time; three upgrades in order (500 silver, 200 gold, 200 jade), each hauled to the statue by a colonist, each adding +1 charge, taking half a day off the cooldown and changing the look (brown tree, silver tree, silver with gold lines, silver with gold lines and green swirls)."
+**Input**: User description: "Rescue Statue, the whole v1 mod. Source of truth: docs/PRD.md (Status: Approved by the customer on 2026-12-18). A tree-of-life statue, made at the sculptor's table by an Artistic 7+ colonist for 500 stone, 500 silver and 50 jade, one per map, that teleports downed colonists, slaves and colony animals anywhere on the map to its base: automatically at or below the auto threshold (25% by default) (auto mode, with on/off toggles for slaves and colony animals), or any eligible downed pawn the player picks (manual mode, toggles ignored). It only moves them, never heals. 2 charges and a 3-day cooldown, charges return one at a time; three upgrades in order (500 silver, 200 gold, 200 jade), each hauled to the statue by a colonist, each adding +1 charge, taking half a day off the cooldown and changing the look (brown tree, silver tree, silver with gold lines, silver with gold lines and green swirls)."
 
 ## Clarifications
 
@@ -43,6 +43,11 @@ The customer reviewed the plain-language list of what the mod will do and confir
 - Q: In the playtest, auto mode didn't rescue two badly hurt colonists (10% and bleeding out in seconds; 13%, 2 hours) with 2/2 charges, while manual mode worked. Why? → A: Not reproduced in the plain game. New regression scenarios (tag `@real-ticks`) drive the statue through the game's own tick loop rather than calling `TickRare()` directly, and auto mode rescues as specified. Colonist B was above 10% and, by the bleed-out rule, not yet due (at 2× Longer Days her "2 hours" is 4 standard hours). Colonist A should have been rescued. The likely causes are in her mod setup: the statue's work ran *after* `base.TickRare()`, so an exception from another mod's component on the building (she has a quality-upgrade mod that adds a button to it) would stop every auto check and recharge, and RimWorld reports such an exception only once. Also, one unusual modded-race pawn that throws in the check would stop the whole check. Fix (no requirement change): the statue does its own 250-tick work first, and the auto check checks each pawn on its own, logs one warning naming a pawn it can't check, and goes on with the rest. Her mod list and log are requested to confirm (questions.md).
 - Q: The statue's info showed "Recharge time: 1.5 days" at Built (FR-018 says 3 days) and 18 hours at Jade (1.5 days). Why? → A: Not a bug in the statue. The customer's game most likely runs the Longer Days mod at 2×, which makes a day twice as long but deliberately keeps weapon and ability cooldowns at real play time. The statue counts 3 standard days (180,000 ticks), which the game then shows as 1.5 of her longer days. Both readings are exactly half the table, which fits. Whether the recharge should follow a longer day is a question for the customer (questions.md); until she answers, the cooldown stays as specified (standard days).
 
+### Change request C2 2026-12-19 (second playtest build)
+
+- Q: The customer asked (playtest, 2026-12-19 13:13 and 13:15) for auto mode to step in below 25% instead of 10%, "so injured pawns are able to get out of combat with time to spare". The owner suggested making it adjustable, and she asked for it as a button on the statue like one she knows from another mod (a gauge button that opens a small window with the value, a slider, and Cancel / OK). How does it work? → A: FR-027. In auto mode the statue has a gauge button, "Auto rescue below: N%". It opens a window with a slider from 5% to 50% and Cancel / OK. It starts at 25%, and each statue keeps its own value (she confirmed these defaults at 13:27). The owner approved it on 2026-12-19 13:32 ("change C2 now"). The "at or below" rule, the bleed-out rule (under 2 in-game hours), the lowest-health-first order and everything else in auto mode stay as they were. Every acceptance scenario that said "10% health or less" now says "at or below the auto threshold (25% by default)". The earlier answers above (scenario review, Owner decision 23:13) are kept as history: their 10% line is now the threshold. Tests: the "exactly at the line" and "just above the line" checks move from 10% to the 25% default, and new scenarios cover the button, a changed value (lower and higher), clamping to 5-50%, and keeping the value through save/load and packing up. Statues from a save made before the change start at 25%.
+- Q: Is the button shown in manual mode? → A: No (our call, like the Rescue button that only shows in manual mode). The threshold only matters in auto mode, so the button appears only there. The value is kept while in manual mode.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Saving a downed colonist automatically (Priority: P1)
@@ -51,17 +56,20 @@ A player has built the Rescue Statue in their base and left it in auto mode. Dur
 
 **Why this priority**: This is the heart of the mod: turning "someone went down way out in the open" into a recoverable moment. A statue that only does this is already worth building.
 
-**Independent Test**: Place a finished statue with charges available in auto mode, down a colonist far from it and bring their health to 10% or less, wait for the statue's next check, and confirm the colonist is now next to the statue, unhealed, with one charge spent and a message shown.
+**Independent Test**: Place a finished statue with charges available in auto mode, down a colonist far from it and bring their health to the auto threshold (25% by default) or below, wait for the statue's next check, and confirm the colonist is now next to the statue, unhealed, with one charge spent and a message shown.
 
 **Acceptance Scenarios**:
 
-1. **Given** a finished statue in auto mode with at least one charge, **When** a colonist anywhere on the same map is downed with health at 10% or less, **Then** within a few seconds of game time the colonist is moved to a free spot next to the statue's base and the statue has one charge fewer.
-2. **Given** a downed colonist whose health is above 10% and who is not about to bleed to death, **When** the statue is in auto mode, **Then** the statue does not rescue them, and does so as soon as their health falls to 10% or less while still downed (if a charge is left).
-7. **Given** a downed colonist whose overall health is above 10% but who will bleed to death in under 2 in-game hours by the game's estimate, **When** the statue is in auto mode with a charge, **Then** the colonist is rescued at the next check.
+1. **Given** a finished statue in auto mode with at least one charge, **When** a colonist anywhere on the same map is downed with health at or below the auto threshold (25% by default), **Then** within a few seconds of game time the colonist is moved to a free spot next to the statue's base and the statue has one charge fewer.
+2. **Given** a downed colonist whose health is above the auto threshold and who is not about to bleed to death, **When** the statue is in auto mode, **Then** the statue does not rescue them, and does so as soon as their health falls to the auto threshold or below while still downed (if a charge is left).
+7. **Given** a downed colonist whose overall health is above the auto threshold but who will bleed to death in under 2 in-game hours by the game's estimate, **When** the statue is in auto mode with a charge, **Then** the colonist is rescued at the next check.
 3. **Given** a rescue has just happened, **When** the pawn arrives, **Then** a flash is shown where they appear and a message names the pawn who was saved.
 4. **Given** a rescued pawn had wounds, bleeding and blood loss before the rescue, **When** they arrive at the statue, **Then** their wounds, bleeding, blood loss, other conditions, needs and equipment are exactly the same as before, and they are still downed.
-5. **Given** the statue has no charges left, **When** a colonist goes down at 10% health or less, **Then** nothing happens until a charge comes back; if the colonist is still downed and eligible then, they are rescued.
-6. **Given** two or more eligible pawns are downed at 10% health or less at the same check, **When** the statue has fewer charges than there are pawns, **Then** the pawns with the lowest health are rescued first, one charge each, until the charges run out.
+5. **Given** the statue has no charges left, **When** a colonist goes down at or below the auto threshold (25% by default), **Then** nothing happens until a charge comes back; if the colonist is still downed and eligible then, they are rescued.
+6. **Given** two or more eligible pawns are downed at or below the auto threshold (25% by default) at the same check, **When** the statue has fewer charges than there are pawns, **Then** the pawns with the lowest health are rescued first, one charge each, until the charges run out.
+8. *(C2)* **Given** a new statue in auto mode, **When** the player looks at its buttons, **Then** there is a gauge button reading "Auto rescue below: 25%"; clicking it opens a window with the value, a slider from 5% to 50%, and Cancel / OK. In manual mode the button isn't shown.
+9. *(C2)* **Given** the player sets the auto threshold to 15% and presses OK, **When** a colonist is downed at 20% health and not about to bleed to death, **Then** the statue does not rescue them; **and given** the threshold is set to 40%, a colonist downed at 30% is rescued at the next check.
+10. *(C2)* **Given** the player moves the slider and presses Cancel, **Then** the threshold stays as it was. **Given** a statue with its threshold changed, **When** the game is saved and loaded, or the statue is packed up and reinstalled, **Then** it keeps its threshold; a second statue on another map keeps its own.
 
 ---
 
@@ -76,7 +84,7 @@ The player switches the statue to manual mode. When someone goes down, the playe
 **Acceptance Scenarios**:
 
 1. **Given** a statue in manual mode with at least one charge, **When** the player chooses the rescue ability and clicks a downed colonist, slave or colony animal anywhere on the map, **Then** that pawn is rescued whatever their health, and one charge is spent.
-2. **Given** a statue in manual mode, **When** an eligible pawn goes down at 10% health or less, **Then** the statue does not rescue them by itself.
+2. **Given** a statue in manual mode, **When** an eligible pawn goes down at or below the auto threshold (25% by default), **Then** the statue does not rescue them by itself.
 3. **Given** a statue with no charges, **When** the player looks at the rescue ability, **Then** it can't be used and says why (no charges, and how long until the next one).
 4. **Given** the player is choosing a target, **When** they point at a pawn that isn't eligible (standing up, a prisoner, guest, enemy, wild animal or corpse), **Then** that pawn can't be chosen.
 5. **Given** the statue is in manual mode, **When** the player clicks the mode toggle, **Then** it switches to auto mode (and back again on the next click), and the toggle shows which mode is active.
@@ -95,14 +103,14 @@ The statue only saves the colony's own people: colonists, slaves and colony anim
 **Acceptance Scenarios**:
 
 1. **Given** a new statue, **When** the player looks at its toggles, **Then** the slave toggle and the colony animal toggle are both on.
-2. **Given** auto mode with both toggles on, **When** a slave (Ideology) or a colony animal is downed at 10% health or less, **Then** they are rescued like a colonist.
-3. **Given** auto mode with the slave toggle off, **When** a slave is downed at 10% health or less, **Then** the statue does not rescue them, and still rescues colonists and (if that toggle is on) colony animals.
-4. **Given** auto mode with the colony animal toggle off, **When** a colony animal is downed at 10% health or less, **Then** the statue does not rescue it.
-5. **Given** both toggles are off, **When** a colonist is downed at 10% health or less in auto mode, **Then** the colonist is still rescued: colonists can't be toggled off.
+2. **Given** auto mode with both toggles on, **When** a slave (Ideology) or a colony animal is downed at or below the auto threshold (25% by default), **Then** they are rescued like a colonist.
+3. **Given** auto mode with the slave toggle off, **When** a slave is downed at or below the auto threshold (25% by default), **Then** the statue does not rescue them, and still rescues colonists and (if that toggle is on) colony animals.
+4. **Given** auto mode with the colony animal toggle off, **When** a colony animal is downed at or below the auto threshold (25% by default), **Then** the statue does not rescue it.
+5. **Given** both toggles are off, **When** a colonist is downed at or below the auto threshold (25% by default) in auto mode, **Then** the colonist is still rescued: colonists can't be toggled off.
 6. **Given** manual mode with both toggles off, **When** the player targets a downed slave or colony animal, **Then** the rescue works.
 7. **Given** a downed prisoner, guest, enemy, or wild animal on the map, **When** the statue is in either mode, **Then** it never rescues them and they can't be targeted.
 8. **Given** Ideology is not active, **When** the player looks at the statue, **Then** the slave toggle is not shown, and the statue works normally for colonists and colony animals.
-9. **Given** auto mode with a charge, **When** a colonist is downed at 10% health or less lying in a sleeping spot, or a colony animal is downed at 10% health or less lying in an animal bed or animal sleeping spot, **Then** the statue does not rescue them; **and when** the statue is in manual mode, the player can still target and rescue them.
+9. **Given** auto mode with a charge, **When** a colonist is downed at or below the auto threshold (25% by default) lying in a sleeping spot, or a colony animal is downed at or below the auto threshold (25% by default) lying in an animal bed or animal sleeping spot, **Then** the statue does not rescue them; **and when** the statue is in manual mode, the player can still target and rescue them.
 
 ---
 
@@ -169,7 +177,7 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 - **Pawn dies** before the statue's check: corpses are never rescued and no charge is spent.
 - **Pawn is already next to the statue**: they are still eligible (the rule is "downed and close to death"), but a pawn already within the statue's landing area (within 2 tiles of it) is skipped by auto mode so it doesn't waste a charge moving them a step.
 - **Pawn in a bed** being treated or resting: auto mode skips pawns lying in anything that counts as a bed (beds, hospital beds, sleeping spots, animal beds and animal sleeping spots), so it never drags a patient out of the hospital. Manual mode can still pick them.
-- **Same pawn twice**: a rescued pawn who is still at 10% health or less is next to the statue, so auto mode won't rescue them again (see above).
+- **Same pawn twice**: a rescued pawn who is still at or below the auto threshold is next to the statue, so auto mode won't rescue them again (see above).
 - **Statue is unfinished, being moved or minified**: it rescues nobody and the cooldown doesn't run while it's packed up. Reinstalling it keeps its charges, upgrades, mode and toggles.
 - **Statue destroyed or deconstructed**: deconstructing returns materials the way any building does in the game, including the share of any installed upgrades' materials; a destroyed statue returns nothing extra. *(We decide; see Assumptions.)*
 - **Statue on a different map from the downed pawn**: no rescue. Each statue only covers its own map.
@@ -194,7 +202,8 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 
 **Auto mode**
 
-- **FR-007**: In auto mode the statue MUST, once every 250 game ticks (about 4 seconds at normal speed), rescue each eligible pawn who is close to death, one charge each, lowest overall health first, while it has charges. "Close to death" means overall health (as on the pawn's Health tab) of 10% or less, **or** less than 2 in-game hours until death from bleeding by the game's own estimate.
+- **FR-007**: In auto mode the statue MUST, once every 250 game ticks (about 4 seconds at normal speed), rescue each eligible pawn who is close to death, one charge each, lowest overall health first, while it has charges. "Close to death" means overall health (as on the pawn's Health tab) at or below the statue's auto threshold (FR-027; 25% by default), **or** less than 2 in-game hours until death from bleeding by the game's own estimate. *(Changed 2026-12-19 by change request C2: was a fixed 10%.)*
+- **FR-027** *(C2, 2026-12-19)*: In auto mode the statue MUST show a gauge button, "Auto rescue below: N%", that opens a small window showing the current value, with a slider from 5% to 50% in steps of 1% and Cancel / OK buttons. OK sets the statue's auto threshold, Cancel leaves it unchanged. A new statue starts at 25%, and so does a statue from a save made before this setting existed. Each statue keeps its own value. The button is hidden in manual mode, where the threshold doesn't apply. The bleed-out rule does not change. The default and the limits live in the def's XML.
 - **FR-008**: In auto mode, slaves MUST be skipped when the slave toggle is off, and colony animals MUST be skipped when the animal toggle is off. Colonists MUST always be included.
 - **FR-009**: Auto mode MUST skip pawns already within the statue's landing area (within 2 tiles of the statue) and pawns lying in anything the game counts as a bed (beds, hospital beds, sleeping spots, animal beds and animal sleeping spots). Manual mode MUST still allow targeting them.
 
@@ -235,7 +244,7 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 
 **Saving and loading**
 
-- **FR-025**: Charges, recharge progress, upgrade level, upgrade in progress (and materials delivered so far), mode and toggles MUST survive saving and loading, and minifying and reinstalling the statue.
+- **FR-025**: Charges, recharge progress, upgrade level, upgrade in progress (and materials delivered so far), mode, toggles and the auto threshold (FR-027) MUST survive saving and loading, and minifying and reinstalling the statue.
 - **FR-026**: The mod MUST load with no errors or warnings in the dev console, with and without Ideology, and MUST work when added to an existing save.
 
 ### Key Entities
@@ -250,7 +259,7 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 ### Measurable Outcomes
 
 - **SC-001**: The mod loads with zero errors and zero warnings in the dev console, with and without Ideology.
-- **SC-002**: In auto mode, an eligible pawn at 10% health or less is rescued within 5 seconds of game time (at normal speed) of meeting the conditions, whenever a charge is available, in 100% of test runs.
+- **SC-002**: In auto mode, an eligible pawn at or below the auto threshold (25% by default) is rescued within 5 seconds of game time (at normal speed) of meeting the conditions, whenever a charge is available, in 100% of test runs.
 - **SC-003**: In 100% of test runs, a rescued pawn's health conditions before and after the rescue are identical.
 - **SC-004**: Prisoners, guests, enemies and wild animals are rescued 0 times across all tests, in both modes.
 - **SC-005**: With a toggle off, auto mode rescues 0 pawns of that type; manual mode can still rescue them.
@@ -263,7 +272,7 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 
 These fill the gaps the PRD (section 9) left to us. Items marked **(scenario review)** were confirmed by the customer in the scenario review on 2026-12-18 (see Clarifications).
 
-- **"10% health" (scenario review)**: overall health as shown on the pawn's Health tab, 10% or less, **or** the game's "bleeding out: death in …" estimate is under 2 in-game hours. Without the second part, a pawn dying mostly from blood loss could die before the first figure reaches 10%. See Clarifications.
+- **"10% health" (scenario review; the 10% became the adjustable auto threshold, 25% by default, in C2 on 2026-12-19)**: overall health as shown on the pawn's Health tab, 10% or less, **or** the game's "bleeding out: death in …" estimate is under 2 in-game hours. Without the second part, a pawn dying mostly from blood loss could die before the first figure reaches 10%. See Clarifications.
 - **Statue size (scenario review)**: 2×2, like a large sculpture.
 - **Rescue ability only in manual mode (scenario review)**: as the PRD describes; auto mode has no button.
 - **Several pawns at once**: lowest overall health is rescued first (PRD's assumption).

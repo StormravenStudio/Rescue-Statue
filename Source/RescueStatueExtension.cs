@@ -11,8 +11,17 @@ namespace RescueStatue
         /// <summary>How often the auto check runs. Informational: the check runs on TickRare.</summary>
         public int checkIntervalTicks = 250;
 
-        /// <summary>Auto mode rescues a pawn whose overall health is at or below this (0..1).</summary>
-        public float healthThreshold = 0.10f;
+        /// <summary>
+        /// The default auto threshold (0..1): a new statue rescues a pawn whose overall health is at or
+        /// below this. Each statue keeps its own value, between the two limits below.
+        /// </summary>
+        public float healthThreshold = 0.25f;
+
+        /// <summary>Lowest auto threshold the player can set (0..1).</summary>
+        public float autoThresholdMin = 0.05f;
+
+        /// <summary>Highest auto threshold the player can set (0..1).</summary>
+        public float autoThresholdMax = 0.50f;
 
         /// <summary>Auto mode also rescues a pawn who will bleed out in less than this many hours.</summary>
         public float bleedOutHoursThreshold = 2f;
@@ -38,9 +47,9 @@ namespace RescueStatue
                 yield break;
             }
 
-            if (healthThreshold < 0f || healthThreshold > 1f)
+            if (!(autoThresholdMin > 0f && autoThresholdMin <= healthThreshold && healthThreshold <= autoThresholdMax && autoThresholdMax <= 1f))
             {
-                yield return "RescueStatueExtension.healthThreshold must be between 0 and 1.";
+                yield return "RescueStatueExtension needs 0 < autoThresholdMin <= healthThreshold <= autoThresholdMax <= 1.";
             }
 
             if (bleedOutHoursThreshold < 0f)

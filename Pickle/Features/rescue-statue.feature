@@ -42,8 +42,14 @@ Feature: Rescue Statue
   - "with health below 10%" means any value under 10%, whatever the helper reaches.
   - ", lower than "X"" means clearly lower than the already placed pawn X (by a margin), still
     under 10%. Scenarios that compare pawns chain these and assert on the order, never on numbers.
-  - The exactly-10% and above-10% scenarios keep their exact numbers (10%, 30%, 40%, 50%, 60%).
-  The rule tested is unchanged: 10% or less is rescued, above is not.
+  - The exactly-at-the-line and above-the-line scenarios keep exact numbers (25%, 30%, 40%, 50%, 60%).
+  Change request C2 (2026-12-19): the line is no longer a fixed 10%. It is the statue's "auto
+  threshold", 25% by default, adjustable 5% to 50% per statue. The rule is unchanged: at or below
+  the threshold is rescued, above is not (unless the bleed-out rule applies). "Below 10%" pawns
+  are far under every allowed threshold (minimum 5% is below the helper's reach anyway: scenarios
+  that need a pawn near a threshold of 5% to 15% use exact numbers of 10% or more), so those
+  scenarios still hold at the default. Scenarios tagged @c2 are the C2 additions and changes;
+  filter with -Filter c2.
 
   How time works:
   - "the statue runs its auto check" calls the check that TickRare runs, once, right now.
@@ -69,8 +75,8 @@ Feature: Rescue Statue
   # User Story 1 - Saving a downed colonist automatically
   # =============================================================================================
 
-  @us1 @master-save
-  Scenario: US1-1 - auto mode moves a colonist downed far away at 10% health or less next to the statue
+  @us1 @c2 @master-save
+  Scenario: US1-1 - auto mode moves a colonist downed far away at or below the auto threshold (25% by default) next to the statue
     Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" is next to the statue
@@ -85,33 +91,42 @@ Feature: Rescue Statue
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-1 - exactly 10% health counts as close to death
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 10% health
+  # The "N% health" step lands a pawn in the 1.5 points up to N%, so "25%" is at or just under the line.
+  @us1 @c2 @master-save
+  Scenario: US1-1 - exactly 25% health (the default auto threshold) counts as close to death
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 25% health
     When the statue runs its auto check
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-2 - a downed colonist above 10% is left alone, then rescued once they fall to 10% or less
+  @us1 @c2 @master-save
+  Scenario: US1-2 - a downed colonist above 25% is left alone, then rescued once they fall to 25% or less
     Given a downed colonist "Ana" lies 40 cells east of the statue with 30% health
     When the statue runs its auto check
     Then "Ana" has not moved
     And the statue has 2 of 2 charges
-    When the health of "Ana" drops below 10%
+    When the health of "Ana" drops to 25%
     And the statue runs its auto check
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-2 - a colonist above 10% who is bleeding slowly is not rescued
+  @us1 @c2 @master-save
+  Scenario: US1-2 - a colonist just above 25% (27%) is left alone
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 27% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @us1 @c2 @master-save
+  Scenario: US1-2 - a colonist above 25% who is bleeding slowly is not rescued
     Given a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding slowly, more than 4 hours from death
     When the statue runs its auto check
     Then "Ana" has not moved
     And the statue has 2 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-7 - a colonist above 10% who will bleed to death within 2 hours is rescued
+  @us1 @c2 @master-save
+  Scenario: US1-7 - a colonist above 25% who will bleed to death within 2 hours is rescued
     Given a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding out in under 2 hours
     When the statue runs its auto check
     Then "Ana" is next to the statue
@@ -155,6 +170,163 @@ Feature: Rescue Statue
     And "Cal" is next to the statue
     And "Ana" has not moved
     And the statue has 0 of 2 charges
+
+  # =============================================================================================
+  # User Story 1, change request C2 - the adjustable auto threshold (US1-8, US1-9, US1-10, FR-027)
+  # The window's Cancel / OK is a screen; scenarios drive the statue's AutoThreshold property (the
+  # same one the window's OK writes). The window itself is in the @wip scenario at the end of this
+  # block and in manual check M12. Filter: -Filter c2
+  # =============================================================================================
+
+  @us1 @c2 @master-save
+  Scenario: US1-8 - a new statue in auto mode starts at 25% and shows the gauge button "Auto rescue below: 25%"
+    Then the statue is in auto mode
+    And the statue's auto threshold is 25%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 25%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-8 - in manual mode the gauge button is hidden, and it comes back (with the same value) in auto mode
+    Given the statue's auto threshold is set to 15%
+    When the statue is switched to manual mode
+    Then the statue does not show the auto rescue gauge button
+    And the statue's auto threshold is 15%
+    When I press the statue's "Mode" button
+    Then the statue is in auto mode
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 15%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-8 - the gauge button's label follows the threshold
+    Given the statue's auto threshold is set to 40%
+    Then the statue shows the auto rescue gauge button labelled "Auto rescue below: 40%"
+    Given the statue's auto threshold is set to 5%
+    Then the statue shows the auto rescue gauge button labelled "Auto rescue below: 5%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with the threshold at 15%, a colonist at 20% (not bleeding) is not rescued, and is once they fall to 15%
+    Given the statue's auto threshold is set to 15%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 20% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+    When the health of "Ana" drops to 15%
+    And the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with the threshold at 40%, a colonist at 30% is rescued at the next check
+    Given the statue's auto threshold is set to 40%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 30% health
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And "Ana" is still downed
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with the threshold at 40%, a colonist at 50% is still left alone
+    Given the statue's auto threshold is set to 40%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 50% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - at the lowest threshold (5%) a colonist just under 10% is left alone
+    # "health below 10%" lands between about 8.3% and 10%, which is above 5%.
+    Given the statue's auto threshold is set to 5%
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - a lowered threshold does not switch off the bleed-out rule
+    Given the statue's auto threshold is set to 15%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding out in under 2 hours
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with a higher threshold the lowest health is still rescued first
+    Given the statue's auto threshold is set to 40%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 30% health
+    And a downed colonist "Bea" lies 42 cells east of the statue with health below 10%
+    And a downed colonist "Cal" lies 44 cells east of the statue with 20% health
+    When the statue runs its auto check
+    Then "Bea" is next to the statue
+    And "Cal" is next to the statue
+    And "Ana" has not moved
+    And the statue has 0 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - a value outside 5% to 50% is clamped to the nearest end
+    Given the statue's auto threshold is set to 2%
+    Then the statue's auto threshold is 5%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 5%"
+    Given the statue's auto threshold is set to 70%
+    Then the statue's auto threshold is 50%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 50%"
+    Given the statue's auto threshold is set to 0%
+    Then the statue's auto threshold is 5%
+    Given the statue's auto threshold is set to 100%
+    Then the statue's auto threshold is 50%
+    Given the statue's auto threshold is set to 5%
+    Then the statue's auto threshold is 5%
+    Given the statue's auto threshold is set to 50%
+    Then the statue's auto threshold is 50%
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - a threshold set above the top (70%) works as 50%: a colonist at 60% is left alone, one at 50% is rescued
+    Given the statue's auto threshold is set to 70%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 60% health
+    And a downed colonist "Bea" lies 42 cells east of the statue with 50% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And "Bea" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - the threshold is kept through saving and loading, with the rest of the statue's state
+    Given the statue's auto threshold is set to 40%
+    And the statue's charges are set to 1
+    And the statue's animal toggle is turned off
+    When I save and reload the game
+    Then the statue's auto threshold is 40%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 40%"
+    And the statue has 1 of 2 charges
+    And the statue is in auto mode
+    And the statue's animal toggle is off
+    And the master test save "rescue-statue-base" was not changed
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - the threshold is kept through packing the statue up and reinstalling it
+    Given the statue's auto threshold is set to 15%
+    When the statue is packed up
+    And the packed-up statue is reinstalled at (100, 100)
+    Then the statue's auto threshold is 15%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 15%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - a statue from a save made before the change (no saved threshold) starts at 25%
+    Given the statue's auto threshold is set to 40%
+    When I save and reload the game with the statue's saved auto threshold removed
+    Then the statue's auto threshold is 25%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 25%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - the window's slider runs 5% to 50%, Cancel leaves the threshold as it was, OK applies it
+    Given the statue's auto threshold is set to 30%
+    When I open the statue's auto rescue window
+    Then the auto rescue window's slider runs from 5% to 50%
+    When I move the auto rescue window's slider to 45%
+    And I press the auto rescue window's "Cancel" button
+    Then the statue's auto threshold is 30%
+    When I open the statue's auto rescue window
+    And I move the auto rescue window's slider to 45%
+    And I press the auto rescue window's "OK" button
+    Then the statue's auto threshold is 45%
 
   # =============================================================================================
   # User Story 2 - Picking who to rescue by hand
@@ -777,8 +949,8 @@ Feature: Rescue Statue
   # 40 cells away, so nobody wanders to the statue by themselves.
   # =============================================================================================
 
-  @real-ticks @playtest1-bug @us1 @fr-007 @master-save
-  Scenario: Real ticks - FR-007 - auto mode rescues a far-away colonist under 10% within 500 game ticks
+  @real-ticks @playtest1-bug @us1 @fr-007 @c2 @master-save
+  Scenario: Real ticks - FR-007 - auto mode rescues a far-away colonist below the auto threshold within 500 game ticks
     Given the colony's standing colonists are drafted
     And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the game runs for 500 ticks
@@ -786,6 +958,23 @@ Feature: Rescue Statue
     And "Ana" is still downed
     And the statue has 1 of 2 charges
     And a rescue message naming "Ana" was posted
+
+  @real-ticks @us1 @fr-007 @c2 @master-save
+  Scenario: Real ticks - FR-007 - at the default threshold a colonist at 20% is rescued within 500 game ticks
+    Given the colony's standing colonists are drafted
+    And a downed colonist "Ana" lies 40 cells east of the statue with 20% health
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @real-ticks @us1 @fr-007 @c2 @master-save
+  Scenario: Real ticks - FR-007 - with the threshold lowered to 15% a colonist at 20% is left alone over 500 game ticks
+    Given the colony's standing colonists are drafted
+    And the statue's auto threshold is set to 15%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 20% health
+    When the game runs for 500 ticks
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
 
   @real-ticks @playtest1-bug @us1 @fr-007 @master-save
   Scenario: Real ticks - FR-007 - the rescue is not a one-off: a second pawn downed later is rescued by a later check

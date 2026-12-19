@@ -30,17 +30,17 @@ namespace RescueStatue
 
         /// <summary>
         /// True when the pawn's overall health (as on the Health tab) is at or below the
-        /// extension's <c>healthThreshold</c>, or the pawn is bleeding and the game's own
+        /// given <c>healthThreshold</c> (the statue's own auto threshold), or the pawn is bleeding and the game's own
         /// estimate says they will bleed to death in less than <c>bleedOutHoursThreshold</c> hours.
         /// </summary>
-        public static bool IsCloseToDeath(Pawn p, RescueStatueExtension ext)
+        public static bool IsCloseToDeath(Pawn p, RescueStatueExtension ext, float healthThreshold)
         {
             if (p?.health == null || ext == null || p.Dead)
             {
                 return false;
             }
 
-            if (p.health.summaryHealth.SummaryHealthPercent <= ext.healthThreshold + HealthEpsilon)
+            if (p.health.summaryHealth.SummaryHealthPercent <= healthThreshold + HealthEpsilon)
             {
                 return true;
             }
@@ -328,7 +328,7 @@ namespace RescueStatue
                 Pawn p = pawns[i];
                 try
                 {
-                    if (p.Downed && IsEligible(p, s, manual: false) && IsCloseToDeath(p, ext))
+                    if (p.Downed && IsEligible(p, s, manual: false) && IsCloseToDeath(p, ext, s.AutoThreshold))
                     {
                         // Read the health now, so the sort below touches no pawn and cannot throw.
                         sortHealth[p] = p.health.summaryHealth.SummaryHealthPercent;

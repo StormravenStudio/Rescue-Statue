@@ -105,7 +105,10 @@
       <li Class="RescueStatue.RescueStatueExtension">
         <!-- Informational only: the check runs on TickRare (every 250 ticks), so changing this has no effect. -->
         <checkIntervalTicks>250</checkIntervalTicks>
-        <healthThreshold>0.10</healthThreshold>
+        <!-- Default auto threshold of a new statue, and the limits of the player's slider (fractions of full health). -->
+        <healthThreshold>0.25</healthThreshold>
+        <autoThresholdMin>0.05</autoThresholdMin>
+        <autoThresholdMax>0.50</autoThresholdMax>
         <bleedOutHoursThreshold>2</bleedOutHoursThreshold>
         <autoSkipRadius>2</autoSkipRadius>
         <stages>

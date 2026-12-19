@@ -15,6 +15,11 @@ namespace RescueStatue
         Manual,
     }
 
+    /// <summary>The gauge button; its own class so tests can tell it from the other buttons.</summary>
+    public class Command_AutoThreshold : Command_Action
+    {
+    }
+
     /// <summary>
     /// The Rescue Statue. Holds all of its state (stage, charges, recharge progress, mode,
     /// toggles, upgrade in progress and delivered materials) and saves it in ExposeData.
@@ -29,6 +34,9 @@ namespace RescueStatue
         private bool rescueSlaves = true;
         private bool rescueAnimals = true;
         private int pendingStage = -1;
+
+        /// <summary>This statue's auto threshold (0..1). Negative means unset (an old save): the def default.</summary>
+        private float autoThreshold = -1f;
         private ThingOwner<Thing> innerContainer;
         private bool initialized;
 
@@ -104,6 +112,29 @@ namespace RescueStatue
         }
 
         public int PendingStage => pendingStage;
+
+        /// <summary>Lowest auto threshold the def allows (0..1).</summary>
+        public float AutoThresholdMin => Ext?.autoThresholdMin ?? 0.05f;
+
+        /// <summary>Highest auto threshold the def allows (0..1).</summary>
+        public float AutoThresholdMax => Ext?.autoThresholdMax ?? 0.50f;
+
+        /// <summary>
+        /// Auto mode rescues a pawn whose overall health is at or below this (0..1). Setting it clamps
+        /// to the def's limits; unset, it is the def's default.
+        /// </summary>
+        public float AutoThreshold
+        {
+            get
+            {
+                float value = autoThreshold < 0f ? (Ext?.healthThreshold ?? 0.25f) : autoThreshold;
+                return Mathf.Clamp(value, AutoThresholdMin, AutoThresholdMax);
+            }
+            set => autoThreshold = Mathf.Clamp(value, AutoThresholdMin, AutoThresholdMax);
+        }
+
+        /// <summary>The auto threshold in whole percents (what the button and window show).</summary>
+        public int AutoThresholdPercent => Mathf.RoundToInt(AutoThreshold * 100f);
 
         // ---------------------------------------------------------------------------------
         // Rescues (FR-007, FR-017)
@@ -206,6 +237,17 @@ namespace RescueStatue
                 icon = mode == RescueMode.Auto ? RescueStatueTex.ModeAuto : RescueStatueTex.ModeManual,
                 action = () => mode = mode == RescueMode.Auto ? RescueMode.Manual : RescueMode.Auto,
             };
+
+            if (mode == RescueMode.Auto)
+            {
+                yield return new Command_AutoThreshold
+                {
+                    defaultLabel = "RescueStatue_Command_AutoThreshold".Translate(AutoThresholdPercent + "%"),
+                    defaultDesc = "RescueStatue_Command_AutoThresholdDesc".Translate(),
+                    icon = RescueStatueTex.AutoThreshold,
+                    action = () => Find.WindowStack.Add(new Dialog_AutoThreshold(this)),
+                };
+            }
 
             if (mode == RescueMode.Manual)
             {
@@ -715,6 +757,7 @@ namespace RescueStatue
                 rescueSlaves = true;
                 rescueAnimals = true;
                 pendingStage = -1;
+                autoThreshold = -1f;
                 initialized = true;
             }
 
@@ -751,6 +794,7 @@ namespace RescueStatue
             Scribe_Values.Look(ref rescueSlaves, "rescueSlaves", true);
             Scribe_Values.Look(ref rescueAnimals, "rescueAnimals", true);
             Scribe_Values.Look(ref pendingStage, "pendingStage", -1);
+            Scribe_Values.Look(ref autoThreshold, "autoThreshold", -1f);
             Scribe_Deep.Look(ref innerContainer, "innerContainer", this);
             Scribe_Values.Look(ref initialized, "initialized", false);
 
@@ -770,6 +814,13 @@ namespace RescueStatue
 
             RescueStatueExtension ext = Ext;
             stage = ClampStage(stage, ext);
+
+            // Unset (a save from before the setting existed) stays unset and reads as the def default;
+            // anything else is brought into the def's limits.
+            if (autoThreshold >= 0f)
+            {
+                autoThreshold = Mathf.Clamp(autoThreshold, AutoThresholdMin, AutoThresholdMax);
+            }
 
             int max = MaxCharges;
             if (charges < 0)

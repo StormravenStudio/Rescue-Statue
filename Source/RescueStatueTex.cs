@@ -17,6 +17,8 @@ namespace RescueStatue
 
         public static readonly Texture2D ToggleAnimals = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ToggleAnimals");
 
+        public static readonly Texture2D AutoThreshold = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/AutoThreshold");
+
         public static readonly Texture2D Upgrade = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/Upgrade");
 
         public static readonly Texture2D CancelUpgrade = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/CancelUpgrade");
