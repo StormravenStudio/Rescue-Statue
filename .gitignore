@@ -13,6 +13,12 @@ Pickle/Assemblies/*.deps.json
 Pickle/Steps/bin/
 Pickle/Steps/obj/
 
+# The master test save is built by the test steps on demand and is specific to the
+# game version and mod list it was built with; never committed.
+Pickle/Fixtures/*.rws
+Pickle/Fixtures/*.rws.tmp
+Pickle/Fixtures/*.fingerprint.txt
+
 # Visual Studio / VS Code
 .vs/
 

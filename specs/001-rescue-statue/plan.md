@@ -54,7 +54,7 @@ research.md R10). Harmony stays a dependency, as approved.
 | III. Faithful to the Approved PRD | Yes | **PASS**: the cost (500 stony stuff, 500 silver, 50 jade), Artistic 7, no research, one per map, who is eligible, both modes, toggles that apply only in auto mode, the charge/cooldown/upgrade table and the four looks are all built as approved. The numbers live in the ThingDef and its `RescueStatueExtension` (data-model.md). Two literal readings are recorded in research.md R4 (colony mechanoids and Anomaly ghouls are not "colonists, slaves or colony animals", so they are not eligible). They don't change scope, but they are flagged to the owner. |
 | IV. Move, Never Heal | Yes | **PASS**: a rescue sets `pawn.Position` and calls `Notify_Teleported`, nothing else (R6). It never touches hediffs, needs or equipment. The landing cell is a standable, reachable cell next to the footprint, or the nearest such cell (R7). A charge is spent only after the move succeeds. There is a flash and a message. |
 | V. Save-Safe and Quiet | Yes | **PASS**: every field is scribed, and the delivered materials are a scribed `ThingOwner`. Ticking is `TickRare` only. Ideology checks go through `ModsConfig.IdeologyActive`. No new DefOf for DLC defs. Removing the mod drops the statue with the usual missing-def warnings. |
-| VI. Tested In Game | Yes | **PASS (planned)**: quickstart.md maps every acceptance scenario to a Pickle scenario or a numbered manual check. The QA Analyst writes the tests before code. No fixture save (owner decision 2026-12-18): a custom step generates a fresh test map per scenario (qa-report.md, "No fixture"). |
+| VI. Tested In Game | Yes | **PASS (planned)**: quickstart.md maps every acceptance scenario to a Pickle scenario or a numbered manual check. The QA Analyst writes the tests before code. One master test save (owner decision 2026-12-18 21:11): the test steps build `Pickle/Fixtures/rescue-statue-base.rws` from a definition in code when it is missing or stale, and every scenario loads it fresh (qa-report.md, "Fixture: one master test save"). |
 
 No violations, so Complexity Tracking is empty.
 
@@ -124,9 +124,11 @@ Pickle/
 │   └── rescue-statue.feature         # QA Analyst
 ├── Steps/                            # custom steps project (net10.0), output ..\Assemblies\
 │   ├── RescueStatueSteps.csproj
-│   └── RescueStatueSteps.cs
-└── Assemblies/                       # step DLL build output
-                                      # (no Fixtures/: scenarios generate their own map, owner decision 2026-12-18)
+│   └── *.cs                          # MasterMap (definition), MasterBuild, MasterSaveSteps, story steps
+├── Assemblies/                       # step DLL build output
+└── Fixtures/                         # master test save, built by the steps on demand (owner decision
+                                      # 2026-12-18 21:11): rescue-statue-base.rws + .fingerprint.txt stamp;
+                                      # gitignored, lands in the game's copy of the mod, never uploaded
 ```
 
 **Structure Decision**: one RimWorld mod project following the scaffold the repo already

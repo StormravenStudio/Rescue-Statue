@@ -33,6 +33,11 @@ namespace RescueStatue.Steps
         public IntVec3 StatueCell = IntVec3.Invalid;
         public int LetterCountAtStart;
 
+        /// <summary>The master test save and its last-write time as the Background found them, for
+        /// "the master test save ... was not changed".</summary>
+        public string MasterRwsPath;
+        public DateTime? MasterWriteTimeUtc;
+
         public readonly Dictionary<string, TestPawn> Pawns = new Dictionary<string, TestPawn>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, string> Conditions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 

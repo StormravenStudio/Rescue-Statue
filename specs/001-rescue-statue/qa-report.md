@@ -2,7 +2,7 @@
 
 Written by the QA Analyst before any code. Test files:
 
-- `Pickle/Features/rescue-statue.feature`: behaviour tests. No fixture: each scenario's Background generates a fresh 200×200 test map, parks the starting colonists drafted in (10..30, 10..30), clears (70..170, 80..120) and places the statue at (100, 100). Tags: `@us1`–`@us6`, `@edge`, `@ideology`, `@no-ideology`, `@wip`, `@slow`, `@generated-map`. "N cells east of the statue" means cell (101+N, 100): 1 cell east touches the statue, 2 is inside the area auto mode skips, 3 is just outside it.
+- `Pickle/Features/rescue-statue.feature`: behaviour tests. One master test save (owner decision 2026-12-18 21:11, see "Fixture" below): each scenario's Background makes sure `Pickle/Fixtures/rescue-statue-base.rws` is up to date (built by the test code when needed), loads it with Pickle's stock fixture step, checks it still matches the definition, and places the statue at (100, 100). Tags: `@us1`–`@us6`, `@edge`, `@ideology`, `@no-ideology`, `@wip`, `@slow`, `@master-save` (was `@generated-map`). "N cells east of the statue" means cell (101+N, 100): 1 cell east touches the statue, 2 is inside the area auto mode skips, 3 is just outside it.
 - `Pickle/Features/rescue-statue-defs.feature`: no save needed (`@no-fixture`). Bill, cost, allowed stone, Artistic 7, 2×2 size, stage table.
 - `Pickle/Features/loads-cleanly.feature`: loads after Harmony; `RescueStatue`, `Make_RescueStatue`, `RescueStatue_HaulUpgradeMaterials` exist; the 4 stage textures and every text key exist; no errors or warnings at startup.
 
@@ -39,12 +39,49 @@ Written by the QA Analyst before any code. Test files:
 
 Every step touches the game, so it runs inside `OnMain`. Pickle matches on the text only (Given/When/Then ignored), so set and check steps use different wording on purpose. The exact texts are in the feature files; this lists what each must do.
 
-**Ground setup (new, owner decision 2026-12-18)**. Waiting is done by polling with `OnMain` between awaits, never by blocking the main thread.
-- `a fresh test map of {int} by {int} cells is generated` (step timeout about 300 s): if a game is running, go to the main menu first (`GenScene.GoToMainMenu`) and wait until no long event is running. Then on the main thread: `Root_Play.SetupForQuickTestPlay()`, override with a fixed world seed, `mapSize` = N (non-square is a setup error), a temperate-forest tile, a mild season, the Crashlanded scenario and a storyteller that fires no incidents; `PageUtility.InitGameStart()`. Poll until playing, `Find.CurrentMap` is set and the size is right. Then: pause and leave paused, close dialogs, remove every non-player pawn on the map, require at least one free colonist (and, with Ideology active, a primary ideoligion for the player faction), log seed, tile and biome.
-- `the area from \({int}, {int}\) to \({int}, {int}\) is cleared`: inclusive rectangle; a corner off the map, or a player colonist inside it, is a setup error. Remove buildings (natural rock too), plants, items, filth, corpses, blueprints, frames, zones and pawns; set Soil, remove every roof (thick rock too), unfog; then check every cell is standable, unroofed, unfogged and empty.
-- `the starting colonists wait drafted in the area from \({int}, {int}\) to \({int}, {int}\)`: each free player colonist: stop job, move to their own standable cell (`Notify_Teleported`), draft. Not enough cells or an undraftable colonist is a setup error. (Not despawned: an empty colony can set off the game-over check.)
-- `the colony has no animals of its own`: destroy every player-owned animal on the map.
-- Changes to steps below: the statue step resets message recording and the letter count on each new game; `the game runs for {int} ticks` must work while paused (`DoSingleTick`); `I save and reload the game` uses Pickle's host `SaveAndReload` with `keepSave` false; `RequireMap`'s error says "generate a map first".
+**Master test save (new, owner decision 2026-12-18 21:11; replaces the per-scenario map generation)**. Waiting is done by polling with `OnMain` between awaits, never by blocking the main thread. The Background is now exactly:
+
+```
+Given the master test save "rescue-statue-base" is up to date
+And the save "rescue-statue-base" is loaded                      # Pickle stock step, not ours
+And the loaded map matches the master test map definition
+And a finished rescue statue stands at (100, 100)
+```
+
+*The definition.* One class in the steps project (e.g. `MasterMap`) holds every value the master is built from, and nothing else decides them: name `rescue-statue-base`; a `DefinitionVersion` int (bump it whenever the build code changes in a way the values don't show); world seed `20261218`; map 200×200; first flat or small-hills temperate-forest tile that allows a settlement; summer; the quick-test start (`Root_Play.SetupForQuickTestPlay`, Crashlanded); pen (10, 10)–(30, 30); test area (70, 80)–(170, 120) cleared to Soil, unroofed, unfogged, empty; starting colonists drafted in the pen, one per cell; no colony animals; no non-player pawns; game paused. Its **fingerprint** is the SHA-256 of a canonical text of all those values (one `key=value` per line, fixed order, invariant culture). Game version and mod list are **not** in the fingerprint (they are handled by the load-cleanly rule).
+
+*The stamp.* Next to the save, `Pickle/Fixtures/rescue-statue-base.fingerprint.txt`, written **last** in a build (so a build that dies half-way leaves no valid stamp and is redone): the definition fingerprint, the definition's canonical text (readable), the SHA-256 of the `.rws` file as written, the game version (`VersionControl.CurrentVersionStringWithRev`), and the active mod package IDs in load order.
+
+*Where the files go.* `<this mod's RootDir>/Pickle/Fixtures/`, found through `LoadedModManager` by package ID `daraynlb.rescuestatue` (the same folder Pickle's fixture step searches). Never the player's own save list.
+
+Steps:
+
+- `the master test save {string} is up to date` (step timeout about 600 s: it may build). The name must equal `MasterMap.Name`, otherwise a setup error. Decide whether to (re)build, in this order, and log the reason with `LogPrefix`:
+  1. the `.rws` or the stamp is missing → build;
+  2. the stamp's fingerprint ≠ the definition's → build;
+  3. the `.rws` file's SHA-256 ≠ the stamp's → build, and log a **warning** "the master was changed after it was built (saved over?)": this is what makes the no-save-over rule visible;
+  4. the stamp's game version or active mod list ≠ the current ones → build (a save from another game version or mod list opens with RimWorld's mismatch warning, so it can't load cleanly);
+  5. once per test run (a static flag), even if 1–4 pass: trial-load the master (the same load Pickle uses), and check that no error or warning was logged during the load and that the map matches the definition (same checks as the step below). If it fails → build, then trial-load again; a second failure is a setup error with the logged lines attached (`ctx.Attach`).
+  
+  *Build* = what the old ground-setup steps did, run in one go from code: go to the main menu, start the quick-test game with the definition's values, run until the drop pods have landed, remove non-player pawns, clear the pen, park the colonists drafted, remove colony animals, clear the test area, pause, close dialogs, then check the map matches the definition. Then save: `GameDataSaveLoader.SaveGame("RescueStatueTests-master-build")` (wait until the file exists and no long event is running), copy it to `rescue-statue-base.rws.tmp` in the fixtures folder, replace `rescue-statue-base.rws` with it, delete the copy in the save list, then write the stamp. Attach a short build summary (seed, tile, biome, colonists, ticks run) to the report. With Ideology active the colony must have a primary ideoligion (setup error otherwise).
+  
+  The existing code in `SetupSteps.cs` (`FreshTestMap`, `ClearArea`, `ParkColonists`, `NoColonyAnimals`) becomes the build routine; those four step texts are no longer used by any feature file and can be removed or kept as internal methods.
+
+- `the save {string} is loaded`: **Pickle's stock step**, used as it is to load `Pickle/Fixtures/rescue-statue-base.rws`. It doesn't touch game state from the step thread, so it's safe (studio notes, rule 3). Nothing to implement.
+
+- `the loaded map matches the master test map definition` (step timeout about 60 s). Runs after every load, because some of the build's settings are not kept in a save:
+  1. pause and keep paused; clear `Find.Storyteller.storytellerComps` and the incident queue again (the storyteller rebuilds its comps from its def on load, so incidents come back otherwise); close dialogs (not RimWorks windows);
+  2. check, as **setup errors** (`ctx.Require`), not test failures: map is 200×200; at least one free colonist, all of them drafted and inside the pen; no player animals; no non-player pawns; every cell of the test area standable, unroofed, unfogged, with no things on it; with Ideology active, a primary ideoligion. Report the first 10 bad cells.
+  3. log `tick`, colonist count and "master test map ready".
+  
+  No "reset the area between scenarios" step is needed: every scenario reloads the master, so the area is clean at the start of each one.
+
+- `the master test save {string} was not changed` (used in US5-5 after the save and reload, can be used anywhere): the `.rws` file's SHA-256 still equals the stamp's, and its last-write time hasn't changed since the Background. A difference is a test failure (`ctx.Assert`), naming the file.
+
+- Changes to steps below:
+  - `I save and reload the game` must **save to its own new file**, never to the master or anywhere in `Pickle/Fixtures/`: name `RescueStatueTests-<scenario line>-<UTC yyyyMMddHHmmss>` in the normal save list, refuse (setup error) any name equal to the master's or any path under the fixtures folder, load it back, then delete it. If Pickle's host `SaveAndReload` is used, check which file it writes to: if it writes over the save that was last loaded, don't use it (see risks).
+  - The statue step still resets message recording and the letter count (each scenario is a new load).
+  - `RequireMap`'s error now says "load the master test save first (Background)".
 
 **Common**
 - `a finished rescue statue stands at \({int}, {int}\)`: spawn `RescueStatue` (granite blocks, player faction, north, cells cleared); it is "the statue" for the scenario. Start recording messages (a Harmony postfix on `Messages.Message` inside the steps DLL is fine) and note the letter count.
@@ -52,7 +89,7 @@ Every step touches the game, so it runs inside `OnMain`. Pickle matches on the t
 - `the statue runs its auto check`: `DoAutoCheck()`.
 - `the statue is ticked for {int} ticks`: only the statue's `TickRare()`, N/250 times; N not a multiple of 250 is a setup error.
 - `the game runs for {int} ticks`: real game ticks.
-- `I save and reload the game`: wrap Pickle's stock save step if there is one; afterwards look the statue (one per map) and each named pawn (by ID) up again.
+- `I save and reload the game`: save to a new file of its own (rules above, never the master), load it, delete it; afterwards look the statue (one per map) and each named pawn (by ID) up again.
 - `Ideology is active` / `Ideology is not active`: setup error (`ctx.Require`) if wrong.
 
 **Making pawns** (the steps keep the test name; it isn't set on the pawn)
@@ -107,11 +144,19 @@ Every step touches the game, so it runs inside `OnMain`. Pickle matches on the t
 
 **Load checks**: `the texture {string} exists`, `the text key {string} exists`, `no warnings were logged while the game started`. Use Pickle's stock steps instead where they exist.
 
-## No fixture: how scenarios set up their own ground
+## Fixture: one master test save, built by the tests
 
-Owner decision (2026-12-18): no hand-made save. Pickle can't start a colony and `@quickstart` needs RimWorks.Quickstarts, which isn't installed. So each scenario's Background calls the ground-setup steps: fresh generated test game (fixed seed, 200×200, temperate, Crashlanded, no incidents, paused), pen (10..30, 10..30) for the drafted starting colonists, starting animals removed, test area (70..170, 80..120) cleared to bare unroofed soil, then the statue at (100, 100). Each scenario gets a new game, so nothing leaks between scenarios (cost: roughly 10–20 minutes of map generation per full run). The test mod list is fixed with Ideology on, so `@ideology` scenarios always run and US3-8 (`@no-ideology`) is `@wip` plus manual M11. Faking Ideology off with a patch was rejected: it would pass in a world that never exists. The run also has every DLC on, so Core-only behaviour is covered by the manual checks only.
+Owner decision (2026-12-18 21:11, refines the 20:40 "no hand-made fixture" note). Nothing for the owner to make by hand.
 
-**If map generation can't work:** (1) simplest: the owner installs and enables RimWorks.Quickstarts and the Background's first step becomes a `@quickstart:<name>` tag; the clearing, pen and statue steps stay. (2) Second choice: the owner's fixture save (map at least 200×200, area (70..170, 80..120) clear, colonists outside it, made with the test mod list).
+- **What it is:** `Pickle/Fixtures/rescue-statue-base.rws`, plus its stamp `rescue-statue-base.fingerprint.txt`. Map defined in code (`MasterMap`, see custom steps): seed 20261218, 200×200, temperate forest, summer, Crashlanded quick-test start, starting colonists drafted in the pen (10..30, 10..30), no colony animals, no other pawns, test area (70..170, 80..120) bare unroofed Soil, paused. The statue is **not** in the master: each scenario places it, so a change to the mod's statue never makes the master stale.
+- **Built:** automatically, by `the master test save "rescue-statue-base" is up to date`, the first time it's needed. Expect one slow scenario (map generation, a few minutes) on a fresh machine or after a rebuild; every other scenario only loads.
+- **Rebuilt only when:** the file or stamp is missing; the fingerprint no longer matches the definition; the file's hash doesn't match the stamp (it was changed after building); or it can't load cleanly after a game or mod update (game version or mod list differs from the stamp, or the once-per-run trial load logs errors/warnings or the map no longer matches the definition).
+- **Never saved over:** every scenario loads the master with Pickle's stock step `the save "rescue-statue-base" is loaded`; anything a scenario saves (only US5-5 today) goes to its own new, uniquely named file in the normal save list and is deleted afterwards. US5-5 also checks `the master test save "rescue-statue-base" was not changed`, and the up-to-date step warns and rebuilds if the hash ever differs.
+- **Loading:** Pickle's own fixture loading (the stock step, which finds `<mod>/Pickle/Fixtures/<name>.rws`) is used as is; the master is produced to match it: a normal `.rws` from `GameDataSaveLoader.SaveGame`, copied into that folder under the fixture name. A Pickle fixture *tag* (if there is one) is not used: it would load before the Background's up-to-date step could build or rebuild the file.
+- **Between scenarios:** nothing to reset; each scenario starts from a fresh load. `the loaded map matches the master test map definition` re-quiets the storyteller (not kept in the save) and checks the map as setup errors.
+- **Ideology:** always on in the test mod list, and the master is built with it. `@ideology` scenarios always run; US3-8 (`@no-ideology`) stays `@wip` plus manual M11/M12. Faking Ideology off with a patch was rejected: it would pass in a world that never exists. The run also has every DLC on, so Core-only behaviour is covered by the manual checks only.
+
+**If building the master can't work** (quick-test start fails in an unattended run): (1) simplest: the owner installs and enables RimWorks.Quickstarts and the build starts from a `@quickstart` map instead; everything after (clearing, pen, save, stamp) stays the same. (2) Last resort: the owner saves one colony with Pickle's Save fixture button and the build routine starts from loading that instead of generating; the definition still clears and checks the same areas.
 
 ## Manual checks (for the playtest instructions)
 

@@ -120,7 +120,7 @@ namespace RescueStatue.Steps
         internal static Map RequireMap(PickleContext ctx)
         {
             Map map = Current.ProgramState == ProgramState.Playing ? Find.CurrentMap : null;
-            ctx.Require(map != null, "no current map; generate a map first with 'a fresh test map of 200 by 200 cells is generated'");
+            ctx.Require(map != null, "no current map; load the master test save first (Background)");
             return map;
         }
 
