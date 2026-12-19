@@ -33,6 +33,10 @@ namespace RescueStatue.Steps
         public IntVec3 StatueCell = IntVec3.Invalid;
         public int LetterCountAtStart;
 
+        /// <summary>The statue's minified form while it is packed up, and a packed-up second statue.</summary>
+        public MinifiedThing StatueMinified;
+        public MinifiedThing SecondStatueMinified;
+
         /// <summary>The master test save and its last-write time as the Background found them, for
         /// "the master test save ... was not changed".</summary>
         public string MasterRwsPath;

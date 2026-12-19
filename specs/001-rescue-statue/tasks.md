@@ -118,10 +118,10 @@ description: "Task list for Rescue Statue (spec 001)"
 
 ### Implementation for User Story 4
 
-- [ ] T028 [US4] Verify the generated recipe in `Defs/ThingDefs_Buildings/RescueStatue.xml`: recipe users include TableSculpting, no research prerequisite, Artistic 7, cost 500 Stony stuff + Silver 500 + Jade 50; and that Metallic/Woody stuff is not allowed (defs-contract rule on `stuffCategories Inherit="False"`). Fix the XML if needed.
-- [ ] T029 [US4] Fill in `Source/PlaceWorker_OnePerMap.cs` per research R11: `AllowsPlacing` refuses when the map already has a `RescueStatue` or a `Blueprint_Install` of one, other than `thingToIgnore`; returns `"RescueStatue_OnePerMap".Translate()`. Moving the same statue on its map is allowed.
-- [ ] T030 [US4] Confirm `Building_RescueStatue.SpawnSetup` (T011) gives a brand-new statue Charges 2, Stage 0, Auto, both toggles on, and that a reinstalled statue keeps its state (the `initialized` flag in data-model.md `Building_RescueStatue.initialized`).
-- [ ] T031 [US4] Create `Pickle/Steps/BuildSteps.cs` with the custom steps the QA Analyst lists for US4: find the recipe for RescueStatue and assert users, research, skill and cost; call `PawnSatisfiesSkillRequirements` for a pawn with Artistic set to 6 and 7; call `PlaceWorker_OnePerMap.AllowsPlacing` with a statue, an install blueprint, and the same statue as `thingToIgnore`.
+- [x] T028 [US4] Verify the generated recipe in `Defs/ThingDefs_Buildings/RescueStatue.xml`: recipe users include TableSculpting, no research prerequisite, Artistic 7, cost 500 Stony stuff + Silver 500 + Jade 50; and that Metallic/Woody stuff is not allowed (defs-contract rule on `stuffCategories Inherit="False"`). Fix the XML if needed.
+- [x] T029 [US4] Fill in `Source/PlaceWorker_OnePerMap.cs` per research R11: `AllowsPlacing` refuses when the map already has a `RescueStatue` or a `Blueprint_Install` of one, other than `thingToIgnore`; returns `"RescueStatue_OnePerMap".Translate()`. Moving the same statue on its map is allowed.
+- [x] T030 [US4] Confirm `Building_RescueStatue.SpawnSetup` (T011) gives a brand-new statue Charges 2, Stage 0, Auto, both toggles on, and that a reinstalled statue keeps its state (the `initialized` flag in data-model.md `Building_RescueStatue.initialized`).
+- [x] T031 [US4] Create `Pickle/Steps/BuildSteps.cs` with the custom steps the QA Analyst lists for US4: find the recipe for RescueStatue and assert users, research, skill and cost; call `PawnSatisfiesSkillRequirements` for a pawn with Artistic set to 6 and 7; call `PlaceWorker_OnePerMap.AllowsPlacing` with a statue, an install blueprint, and the same statue as `thingToIgnore`.
 - [ ] T032 [US4] Build both projects; the test-engineer runs the US4 scenarios. Record results.
 
 **Checkpoint**: Stories 1, 2 and 4 together are the minimum product.
