@@ -27,18 +27,25 @@ namespace RescueStatue.Steps
         public const string Name = "rescue-statue-base";
 
         /// <summary>Bump when the build code changes in a way the values below don't show.</summary>
-        public const int DefinitionVersion = 1;
+        /// <remarks>2: the build now really generates the world from <see cref="WorldSeed"/> (it got a
+        /// random seed before), checks the built world's seed and stamps it.</remarks>
+        public const int DefinitionVersion = 2;
 
         /// <summary>This mod's package ID, to find its folder (and so Pickle/Fixtures/).</summary>
         public const string PackageId = "daraynlb.rescuestatue";
 
         public const int WorldSeed = 20261218;
+
+        /// <summary>The world's seed string as the game keeps it (World.info.seedString). The build
+        /// generates the world with exactly this and fails if the built world has any other.</summary>
+        public static string WorldSeedString => WorldSeed.ToString(CultureInfo.InvariantCulture);
+
         public const int MapSize = 200;
         public const string Biome = "TemperateForest";
         public const string Hilliness = "Flat|SmallHills";
         public const string TileRule = "first surface tile in index order with the biome and hilliness above that allows a new settlement";
         public const string Season = "Summer";
-        public const string Start = "Root_Play.SetupForQuickTestPlay (Crashlanded), PageUtility.InitGameStart, run until the drop pods have landed";
+        public const string Start = "Root_Play.SetupForQuickTestPlay (Crashlanded) with the world seed string above, PageUtility.InitGameStart, run until the drop pods have landed";
         public const string Storyteller = "no incidents (storyteller comps and incident queue cleared)";
 
         public const int PenMinX = 10, PenMinZ = 10, PenMaxX = 30, PenMaxZ = 30;
@@ -156,6 +163,9 @@ namespace RescueStatue.Steps
         public List<string> Mods = new List<string>();
         public string BuiltUtc;
 
+        /// <summary>The world seed string the built game actually has (checked to equal the definition's).</summary>
+        public string Seed;
+
         public static MasterStamp Read(string path)
         {
             var stamp = new MasterStamp();
@@ -187,6 +197,7 @@ namespace RescueStatue.Steps
                     case "gameVersion": stamp.GameVersion = value; break;
                     case "mods": stamp.Mods = value.Length == 0 ? new List<string>() : value.Split(';').ToList(); break;
                     case "builtUtc": stamp.BuiltUtc = value; break;
+                    case "seed": stamp.Seed = value; break;
                 }
             }
 
@@ -202,6 +213,7 @@ namespace RescueStatue.Steps
             sb.Append("gameVersion=").Append(GameVersion).Append('\n');
             sb.Append("mods=").Append(string.Join(";", Mods)).Append('\n');
             sb.Append("builtUtc=").Append(BuiltUtc).Append('\n');
+            sb.Append("seed=").Append(Seed).Append('\n');
             sb.Append(DefinitionHeader).Append('\n');
             sb.Append(MasterMap.CanonicalText);
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));

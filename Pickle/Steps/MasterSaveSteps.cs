@@ -78,15 +78,15 @@ namespace RescueStatue.Steps
 
             if (built || !trialLoadPassed)
             {
-                List<string> problems = await TrialLoad(ctx, env);
+                List<string> problems = await TrialLoad(ctx, env, "master-trial-load-1");
                 if (problems.Count > 0 && !built)
                 {
                     ctx.Attach("master-trial-load-1", string.Join("\n", problems));
-                    string trialReason = "the once-per-run trial load did not load cleanly or the map no longer matches the definition (game or mod update?)";
+                    string trialReason = "the once-per-run trial load logged an error or a warning involving Rescue Statue, or the map no longer matches the definition (game or mod update?)";
                     await OnMain(() => Log.Message($"{LogPrefix}building the master test save: {trialReason}"));
                     await Build(ctx, env, trialReason);
                     built = true;
-                    problems = await TrialLoad(ctx, env);
+                    problems = await TrialLoad(ctx, env, "master-trial-load-2");
                 }
 
                 if (problems.Count > 0)
@@ -104,6 +104,12 @@ namespace RescueStatue.Steps
             state.MasterWriteTimeUtc = File.GetLastWriteTimeUtc(env.RwsPath);
 
             await OnMain(() => Log.Message($"{LogPrefix}master test save up to date{(built ? " (built in this step)" : string.Empty)}: {env.RwsPath}, fingerprint {MasterMap.Fingerprint}"));
+
+            // Last thing in this step: open the capture for the master load (Pickle's stock
+            // 'the save ... is loaded' runs next). It is closed and checked with the log rule in
+            // 'the loaded map matches the master test map definition'. The deliberate "changed after
+            // it was built" warning above stays outside this window: inside, it would count as ours.
+            await OnMain(LogCapture.Start);
         }
 
         /// <summary>Rules 1 to 4, in order. Null when the master can be used as it is.</summary>
@@ -160,7 +166,8 @@ namespace RescueStatue.Steps
             DeleteIfExists(env.StampPath);
             DeleteIfExists(env.TmpPath);
 
-            string summary = await MasterBuild.BuildMap(ctx);
+            BuildResult result = await MasterBuild.BuildMap(ctx);
+            string summary = result.Summary;
 
             string savePath = await OnMain(() =>
             {
@@ -189,20 +196,22 @@ namespace RescueStatue.Steps
                 GameVersion = env.GameVersion,
                 Mods = env.Mods,
                 BuiltUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+                Seed = result.Seed,
             };
             stamp.Write(env.StampPath);
 
-            string report = $"reason: {reason}\n{summary}\nsaved to {env.RwsPath}, SHA-256 {stamp.RwsSha256}\nstamp {env.StampPath}, fingerprint {stamp.Fingerprint}";
+            string report = $"reason: {reason}\nseed used: \"{result.Seed}\"\n{summary}\nsaved to {env.RwsPath}, SHA-256 {stamp.RwsSha256}\nstamp {env.StampPath}, fingerprint {stamp.Fingerprint}";
             ctx.Attach("master-build", report);
             await OnMain(() => Log.Message($"{LogPrefix}master test save written: {env.RwsPath}"));
         }
 
         /// <summary>
         /// Loads the master the way Pickle loads a fixture (a copy in the save list under a fixed
-        /// name, loaded, then deleted), and returns the problems: errors or warnings logged during the
-        /// load, or the map not matching the definition. Empty means it loads cleanly.
+        /// name, loaded, then deleted), and returns the problems: what the log rule fails in the load's
+        /// log (errors, warnings involving Rescue Statue), or the map not matching the definition.
+        /// Empty means it loads cleanly. Ignored warnings are attached as "&lt;where&gt;-ignored-warnings".
         /// </summary>
-        private static async Task<List<string>> TrialLoad(PickleContext ctx, MasterEnv env)
+        private static async Task<List<string>> TrialLoad(PickleContext ctx, MasterEnv env, string where)
         {
             var problems = new List<string>();
             string trialPath = await OnMain(() => GenFilePaths.FilePathForSavedGame(MasterMap.TrialSaveName));
@@ -212,7 +221,7 @@ namespace RescueStatue.Steps
             {
                 await OnMain(LogCapture.Start);
                 string loadProblem;
-                List<string> logged;
+                List<LogLine> logged;
                 try
                 {
                     loadProblem = await LoadSave(ctx, MasterMap.TrialSaveName);
@@ -227,7 +236,8 @@ namespace RescueStatue.Steps
                     problems.Add(loadProblem);
                 }
 
-                problems.AddRange(logged.Select(l => "logged during the load: " + l));
+                List<string> failing = await OnMain(() => LogRule.Check(ctx, where, logged));
+                problems.AddRange(failing.Select(l => "logged during the load: " + l));
                 if (loadProblem == null)
                 {
                     List<string> mapProblems = await OnMain(() =>
@@ -256,6 +266,21 @@ namespace RescueStatue.Steps
         {
             return OnMain(() =>
             {
+                // Close the master-load capture opened at the end of the up-to-date step and apply
+                // the log rule: errors and warnings involving Rescue Statue are setup errors.
+                bool wasCapturing = LogCapture.IsCapturing;
+                List<LogLine> logged = LogCapture.Stop();
+                ctx.Require(wasCapturing,
+                    $"the master load's log was not being captured; run 'the master test save \"{MasterMap.Name}\" is up to date' just before loading the master");
+                List<string> failing = LogRule.Check(ctx, "master-load", logged);
+                if (failing.Count > 0)
+                {
+                    ctx.Attach("master-load-log", string.Join("\n", failing));
+                }
+
+                ctx.Require(failing.Count == 0,
+                    $"loading the master test save logged {failing.Count} error(s) or warning(s) involving Rescue Statue:\n" + string.Join("\n", failing.Take(20)));
+
                 ctx.Require(Current.ProgramState == ProgramState.Playing && Find.CurrentMap != null,
                     "no game is loaded; load the master test save first with 'the save \"" + MasterMap.Name + "\" is loaded'");
 
@@ -327,8 +352,24 @@ namespace RescueStatue.Steps
                 bool saved = await PollUntil(ctx, () => File.Exists(path) && !LongEventHandler.AnyEventNowOrWaiting, SaveTimeoutSeconds);
                 ctx.Require(saved, $"the game did not write the scenario's save {path}");
 
-                string problem = await LoadSave(ctx, saveName);
+                // The load is checked with the log rule: errors and warnings involving Rescue Statue
+                // are test failures (ctx.Assert), other warnings are listed in the report.
+                await OnMain(LogCapture.Start);
+                string problem;
+                List<LogLine> logged;
+                try
+                {
+                    problem = await LoadSave(ctx, saveName);
+                }
+                finally
+                {
+                    logged = await OnMain(LogCapture.Stop);
+                }
+
                 ctx.Require(problem == null, $"loading the scenario's save {path} back failed: {problem}");
+                List<string> failing = await OnMain(() => LogRule.Check(ctx, "save-and-reload", logged));
+                ctx.Assert(failing.Count == 0,
+                    $"saving and reloading logged {failing.Count} error(s) or warning(s) involving Rescue Statue:\n" + string.Join("\n", failing.Take(20)));
             }
             finally
             {

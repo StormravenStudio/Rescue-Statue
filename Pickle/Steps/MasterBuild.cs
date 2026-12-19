@@ -46,9 +46,10 @@ namespace RescueStatue.Steps
         /// Starts a new quick-test game with the definition's values and turns it into the master map:
         /// drop pods landed, other pawns removed, pen cleared and the colonists parked in it drafted,
         /// colony animals removed, test area cleared, paused, dialogs closed, then checked against the
-        /// definition (setup error if it doesn't match). Returns a short summary for the report.
+        /// definition (setup error if it doesn't match). Returns a short summary for the report and the
+        /// world seed actually used (checked to equal the definition's).
         /// </summary>
-        public static async Task<string> BuildMap(PickleContext ctx)
+        public static async Task<BuildResult> BuildMap(PickleContext ctx)
         {
             // 1. Leave any running game for the main menu, and wait until nothing is loading.
             bool inGame = await OnMain(() => Current.ProgramState != ProgramState.Entry || Current.Game != null);
@@ -87,12 +88,19 @@ namespace RescueStatue.Steps
 
             // Let dialogs queued with ExecuteWhenFinished (the scenario's intro) open, then tidy up.
             await ctx.WaitFrames(10);
-            await OnMain(() =>
+            string seed = await OnMain(() =>
             {
+                // The fingerprint hashes the definition, not the built world, so check here that the
+                // world really was made from the definition's seed.
+                string used = Find.World.info.seedString;
+                ctx.Require(used == MasterMap.WorldSeedString,
+                    $"building the master: the world was generated with seed \"{used}\", not the definition's \"{MasterMap.WorldSeedString}\"");
+
                 Map map = Find.CurrentMap;
                 ctx.Require(map.Size.x == MasterMap.MapSize && map.Size.z == MasterMap.MapSize,
                     $"building the master: the map is {map.Size.x} by {map.Size.z}, not {MasterMap.MapSize} by {MasterMap.MapSize}");
                 QuietTheGame();
+                return used;
             });
 
             // The starting colonists arrive in drop pods: run the game until they have all landed.
@@ -107,7 +115,7 @@ namespace RescueStatue.Steps
                 ctx.Require(problems.Count == 0, "building the master: the built map does not match the master test map definition:\n" + string.Join("\n", problems));
             });
 
-            return summary;
+            return new BuildResult { Summary = summary, Seed = seed };
         }
 
         /// <summary>Main thread. Everything after the landing: other pawns, pen, colonists, animals,
@@ -218,7 +226,7 @@ namespace RescueStatue.Steps
                 Rand.PushState(MasterMap.WorldSeed);
                 try
                 {
-                    Root_Play.SetupForQuickTestPlay();
+                    SetupForQuickTestPlayWithSeed(MasterMap.WorldSeedString);
                     Find.GameInitData.mapSize = MasterMap.MapSize;
                     Find.GameInitData.startingSeason = Season.Summer;
                     PlanetTile tile = FindTestTile();
@@ -239,6 +247,30 @@ namespace RescueStatue.Steps
                 generationError = ex.ToString();
                 Log.Error($"{LogPrefix}setting up the test game failed: {ex}");
             }
+        }
+
+        /// <summary>
+        /// Main thread, at the main menu. RimWorld 1.7's Root_Play.SetupForQuickTestPlay, step for step,
+        /// with one change: the world is generated from <paramref name="seedString"/> instead of
+        /// GenText.RandomSeedString() (the first test run got the random seed "akio"). The other
+        /// arguments are the vanilla quick-test ones: planet coverage 0.3, rainfall, temperature,
+        /// population and landmark density all value 3, default factions, no pollution. The starting
+        /// tile and map size it picks are overridden by the caller.
+        /// </summary>
+        private static void SetupForQuickTestPlayWithSeed(string seedString)
+        {
+            Current.ProgramState = ProgramState.Entry;
+            Game.ClearCaches();
+            Current.Game = new Game();
+            Current.Game.InitData = new GameInitData();
+            Current.Game.Scenario = ScenarioDefOf.Crashlanded.scenario;
+            Find.Scenario.PreConfigure();
+            Current.Game.storyteller = new Storyteller(StorytellerDefOf.Cassandra, DifficultyDefOf.Rough);
+            Current.Game.World = WorldGenerator.GenerateWorld(0.3f, seedString,
+                (OverallRainfall)3, (OverallTemperature)3, (OverallPopulation)3, (LandmarkDensity)3, null, 0f);
+            Find.GameInitData.ChooseRandomStartingTile();
+            Find.GameInitData.mapSize = 250;
+            Find.Scenario.PostIdeoChosen();
         }
 
         /// <summary>The first flat or gently hilly temperate forest tile a colony can be founded on,
@@ -501,5 +533,12 @@ namespace RescueStatue.Steps
                 + $"long event running or waiting {LongEventHandler.AnyEventNowOrWaiting}, "
                 + $"current map {(Current.Game != null && Find.CurrentMap != null ? Find.CurrentMap.Size.ToString() : "none")}";
         }
+    }
+
+    /// <summary>What a build returns: the summary for the report and the world seed the built game has.</summary>
+    internal sealed class BuildResult
+    {
+        public string Summary;
+        public string Seed;
     }
 }

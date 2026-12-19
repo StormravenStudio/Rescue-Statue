@@ -16,7 +16,9 @@ Feature: Rescue Statue
 
   Every scenario's Background:
   - makes sure the master is up to date: it is (re)built only when it is missing, its fingerprint
-    no longer matches the definition, or it doesn't load cleanly after a game or mod update;
+    no longer matches the definition, or it doesn't load cleanly after a game or mod update
+    ("cleanly": no error, and no warning involving Rescue Statue; RimWorld's own and DLC
+    warnings are ignored but listed in the test report, owner decision 2026-12-18 21:50);
   - loads it with Pickle's own fixture step (the master is never saved over; a scenario that
     saves writes its own new file);
   - checks the loaded map still matches the definition and quiets the game again;

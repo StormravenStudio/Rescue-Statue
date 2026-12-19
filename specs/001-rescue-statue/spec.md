@@ -30,6 +30,10 @@ The customer reviewed the plain-language list of what the mod will do and confir
 4. A pawn being carried is not rescued until they are put down: **confirmed**.
 5. Auto mode skips pawns already in a bed or already by the statue; manual mode can still pick pawns in beds: **confirmed**, and she added that "bed" means **anything that counts as a bed**: beds, hospital beds, sleeping spots, and animal beds and animal sleeping spots. Recorded in FR-009, the edge cases and User Story 3, scenario 9.
 
+### Owner decision 2026-12-18 21:50 (testing)
+
+- Q: FR-026 and SC-001 say "no errors or warnings". Does a warning RimWorld or a DLC logs on its own count (for example Ideology's "A hidden ritual precept was missing, adding: Funeral (no corpse)" when loading the test save)? → A: No. These requirements are about Rescue Statue. Any error fails, and so does any warning whose message or stack trace involves Rescue Statue (its code, defs, package ID or files). Other vanilla and DLC warnings are ignored but listed in the test report. Details: qa-report.md, "Log rule".
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Saving a downed colonist automatically (Priority: P1)

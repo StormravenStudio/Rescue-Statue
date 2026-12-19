@@ -1,7 +1,13 @@
 Feature: Rescue Statue loads cleanly
   The first check after any change: the mod loads on RimWorld 1.7 after Harmony, its defs,
-  text and stage textures exist, and the game logged no errors or warnings on the way up
-  (spec SC-001, FR-026).
+  text and stage textures exist, and the game logged no errors, and no warnings involving
+  Rescue Statue, on the way up (spec SC-001, FR-026).
+
+  Log rule (owner decision, 2026-12-18 21:50): every error fails. A warning fails when its
+  message or stack trace involves Rescue Statue (its namespace, including the test steps', its
+  package ID, its folder or files, or any of its defs). RimWorld's own and DLC warnings that
+  don't involve the mod are ignored, but listed with a count in the test report so they stay
+  visible. Nothing about Rescue Statue is relaxed by this.
 
   The studio's test run has a fixed mod list with Ideology (and every other DLC) on, so these
   scenarios check the "with Ideology" half of SC-001. The "without Ideology" half is checked by
@@ -9,16 +15,20 @@ Feature: Rescue Statue loads cleanly
 
   These scenarios need no save: they run at the main menu.
 
+  This file checks only what exists once the foundation phase is built, so it can pass from
+  T014 on. The upgrade hauling job's def (RescueStatue_HaulUpgradeMaterials) only arrives with
+  User Story 6 (T046), so its check lives in rescue-statue-defs.feature, tagged @us6, and runs
+  from T050 on. Once US6 is built, the def is added back here as well.
+
   @smoke
   Scenario: the mod loads after Harmony
     Then mod "daraynlb.rescuestatue" is loaded
     And mod "daraynlb.rescuestatue" loads after "brrainz.harmony"
 
   @smoke
-  Scenario: the statue, its bill and its hauling job exist as defs
+  Scenario: the statue and its bill exist as defs
     Then def "RescueStatue" exists
     And def "Make_RescueStatue" exists
-    And def "RescueStatue_HaulUpgradeMaterials" exists
 
   @smoke
   Scenario: the four stage looks have textures
@@ -58,8 +68,10 @@ Feature: Rescue Statue loads cleanly
     And the text key "RescueStatue_Inspect_Mode" exists
     And the text key "RescueStatue_Inspect_UpgradeNeeds" exists
 
-  # SC-001 asks for zero errors AND zero warnings.
+  # SC-001 asks for zero errors and zero warnings. Under the 21:50 owner decision, warnings
+  # count only when they involve Rescue Statue; any error still fails. Vanilla and DLC warnings
+  # are attached to the report, not hidden.
   @smoke
-  Scenario: the game starts without errors or warnings
+  Scenario: the game starts without errors, and without warnings involving Rescue Statue
     Then no errors were logged while the game started
-    And no warnings were logged while the game started
+    And no warnings involving Rescue Statue were logged while the game started
