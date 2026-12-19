@@ -81,7 +81,7 @@ P = Pickle scenario, M = manual check (below).
 | US6-5 needs shown, cancel drops | P: partial delivery; `StillNeeded` right; cancel; materials on the ground next to the statue, PendingStage -1 |
 | US6-6 +1 charge right away | P: charges 1 of 2, install silver, charges 2 of 3 |
 | US6-7 carry-over | P: rechargeTicks 160000 at stage 0, install silver (cooldown 150000); next TickRare gives a charge |
-| Edge: no free space | P: wall in all the cells touching the footprint; the pawn lands on the nearest reachable free cell; fully enclosed, no rescue and no charge spent |
+| Edge: no free space | P: other pawns on every cell touching the footprint, the pawn lands on the nearest free cell that can be walked to; walls on every touching cell but one, the pawn lands in the gap; walls on every touching cell (fully enclosed, nothing can be walked to from the statue), no rescue and no charge spent |
 | Edge: carried pawn | P: pawn carried by another pawn (not spawned); not eligible |
 | Edge: already within 2 cells | P: Auto, pawn 1 cell from the statue at 5%; not moved |
 | Edge: minified | P: minify; ticks don't change state; reinstall; state kept |

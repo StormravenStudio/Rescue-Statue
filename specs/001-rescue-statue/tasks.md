@@ -181,7 +181,7 @@ description: "Task list for Rescue Statue (spec 001)"
 
 **Purpose**: edge cases across stories, art, docs, final clean run.
 
-- [ ] T051 [P] Steps for the remaining edge cases in `Pickle/Steps/EdgeSteps.cs` as the QA Analyst lists them: wall in every cell touching the footprint (pawn lands on the nearest reachable free cell; fully enclosed, no rescue and no charge spent), pawn already within 2 cells, corpse.
+- [ ] T051 [P] Steps for the remaining edge cases in `Pickle/Steps/EdgeSteps.cs` as the QA Analyst lists them: pawns on every cell touching the footprint (pawn lands on the nearest free cell that can be walked to), walls on every touching cell but one (pawn lands in the gap), walls on every touching cell (fully enclosed: no rescue and no charge spent), pawn already within 2 cells, corpse.
 - [ ] T052 [P] Replace the placeholder textures from T013 with finished original art for the four stages (brown tree; silver tree; silver with gold lines; silver with gold lines and green swirls) and the seven gizmo icons, if the developer can produce them; otherwise keep the placeholders and list "final art" as an open item in the phase report for the owner. No assets from the game or other mods.
 - [ ] T053 [P] Update `README.md` with what the mod does, requirements (RimWorld 1.7, Harmony; Ideology optional) and the build command from quickstart.md.
 - [ ] T054 Run the full suite (quickstart.md, "Run the tests") with Ideology off, and on if available: every scenario in `loads-cleanly.feature` and `rescue-statue.feature` passes with 0 console errors and warnings (SC-001). Record results here.

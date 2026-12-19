@@ -1,0 +1,699 @@
+Feature: Rescue Statue
+  Spec 001 (specs/001-rescue-statue/spec.md), approved by the customer with the scenario review
+  of 2026-12-18. A 2x2 tree-of-life statue that moves downed colonists, slaves and colony animals
+  to its base, never heals them, has limited charges that come back one at a time, and can be
+  upgraded with silver, gold and jade.
+
+  Scenario names start with the spec scenario they cover (US<story>-<scenario>, FR-<n>, or
+  "Edge"). Filter a run per story with the tags @us1 to @us6, or @edge.
+
+  Every scenario loads the fixture "rescue-statue-base" (see Background) and then spawns what it
+  needs, so scenarios don't depend on each other.
+
+  How positions work:
+  - The statue always stands with its root cell at (100, 100), rotation north, so its footprint
+    is the four cells (100..101, 100..101).
+  - "N cells east of the statue" means the cell (101 + N, 100): N cells beyond the footprint's
+    east edge. So "1 cell east" touches the statue, "2 cells east" is inside the 2-tile landing
+    area that auto mode skips, and "3 cells east" is just outside it.
+  - "next to the statue" means one of the 12 cells touching the footprint.
+
+  How time works:
+  - "the statue runs its auto check" calls the check that TickRare runs, once, right now.
+  - "the statue is ticked for N ticks" calls only the statue's TickRare N/250 times (pawns don't
+    tick, so nobody bleeds, heals, or wanders off).
+  - "the game runs for N ticks" runs the whole game for N real ticks.
+
+  Ideology: scenarios tagged @ideology need Ideology active; @no-ideology need it inactive.
+  The first step of each says so and fails as a setup error in the wrong environment.
+
+  Background:
+    Given the save "rescue-statue-base" is loaded
+    And a finished rescue statue stands at (100, 100)
+
+  # =============================================================================================
+  # User Story 1 - Saving a downed colonist automatically
+  # =============================================================================================
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-1 - auto mode moves a colonist downed far away at 10% health or less next to the statue
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And "Ana" is still downed
+    And the statue has 1 of 2 charges
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-1 - the rescue happens within 5 seconds of game time without any help
+    Given the colony's standing colonists are drafted
+    And a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    When the game runs for 300 ticks
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-1 - exactly 10% health counts as close to death
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 10% health
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-2 - a downed colonist above 10% is left alone, then rescued once they fall to 10% or less
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 30% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+    When the health of "Ana" drops to 9%
+    And the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-2 - a colonist above 10% who is bleeding slowly is not rescued
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding slowly, more than 4 hours from death
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-7 - a colonist above 10% who will bleed to death within 2 hours is rescued
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding out in under 2 hours
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-3 - a rescue posts a positive message naming the pawn, and no letter
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    When the statue runs its auto check
+    Then a rescue message naming "Ana" was posted
+    And no letter was sent
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-4 - a rescue never heals: wounds, bleeding, blood loss, needs and gear are unchanged
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health, bleeding and with blood loss
+    And I note the condition of "Ana"
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the condition of "Ana" is unchanged
+    And "Ana" is still downed
+    And "Ana" is still bleeding
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-5 - with no charges nothing happens, and the colonist is rescued when a charge comes back
+    Given the statue's charges are set to 0
+    And a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And no rescue message was posted
+    When the statue is ticked for 180000 ticks
+    Then "Ana" is next to the statue
+    And the statue has 0 of 2 charges
+
+  @us1 @fixture:rescue-statue-base
+  Scenario: US1-6 - with fewer charges than pawns, the lowest health is rescued first
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 9% health
+    And a downed colonist "Bea" lies 42 cells east of the statue with 5% health
+    And a downed colonist "Cal" lies 44 cells east of the statue with 7% health
+    When the statue runs its auto check
+    Then "Bea" is next to the statue
+    And "Cal" is next to the statue
+    And "Ana" has not moved
+    And the statue has 0 of 2 charges
+
+  # =============================================================================================
+  # User Story 2 - Picking who to rescue by hand
+  # =============================================================================================
+
+  @us2 @fixture:rescue-statue-base
+  Scenario: US2-1 - manual mode rescues a downed colonist and a colony animal whatever their health
+    Given the statue is switched to manual mode
+    And a downed colonist "Ana" lies 40 cells east of the statue with 60% health
+    And a downed colony-animal "Rex" lies 42 cells east of the statue with 60% health
+    When I use the statue's Rescue button on "Ana"
+    Then "Ana" is next to the statue
+    And "Ana" is still downed
+    And the statue has 1 of 2 charges
+    When I use the statue's Rescue button on "Rex"
+    Then "Rex" is next to the statue
+    And the statue has 0 of 2 charges
+
+  @us2 @ideology @fixture:rescue-statue-base
+  Scenario: US2-1 - manual mode rescues a downed slave whatever their health
+    Given Ideology is active
+    And the statue is switched to manual mode
+    And a downed slave "Sol" lies 40 cells east of the statue with 60% health
+    When I use the statue's Rescue button on "Sol"
+    Then "Sol" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us2 @fixture:rescue-statue-base
+  Scenario: US2-2 - manual mode never rescues anyone by itself
+    Given the colony's standing colonists are drafted
+    And the statue is switched to manual mode
+    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    When the statue runs its auto check
+    And the game runs for 300 ticks
+    Then "Ana" is not next to the statue
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @us2 @fixture:rescue-statue-base
+  Scenario: US2-3 - with no charges the Rescue button is disabled and says when the next charge comes
+    Given the statue is switched to manual mode
+    And the statue's charges are set to 0
+    And a downed colonist "Ana" lies 40 cells east of the statue with 60% health
+    Then the statue shows the "Rescue" button
+    And the statue's Rescue button is disabled, saying how long until the next charge
+    And trying the statue's rescue on "Ana" fails
+    And "Ana" has not moved
+
+  @us2 @fixture:rescue-statue-base
+  Scenario: US2-4 - pawns that aren't eligible can't be picked as a rescue target
+    Given the statue is switched to manual mode
+    And a new colonist "Stan" stands 30 cells east of the statue
+    And a downed prisoner "Pim" lies 40 cells east of the statue with 50% health
+    And a downed guest "Gus" lies 42 cells east of the statue with 50% health
+    And a downed enemy "Eno" lies 44 cells east of the statue with 50% health
+    And a downed wild-animal "Wil" lies 46 cells east of the statue with 50% health
+    And a downed colonist "Dee" lies 48 cells east of the statue with 50% health
+    And "Dee" dies
+    Then the statue's Rescue button can't target "Stan"
+    And the statue's Rescue button can't target "Pim"
+    And the statue's Rescue button can't target "Gus"
+    And the statue's Rescue button can't target "Eno"
+    And the statue's Rescue button can't target "Wil"
+    And the statue's Rescue button can't target the corpse of "Dee"
+    And the statue has 2 of 2 charges
+
+  @us2 @fixture:rescue-statue-base
+  Scenario: US2-5 - the mode button switches between auto and manual and shows the active mode
+    Then the statue is in auto mode
+    And the statue's info shows "Mode: Auto"
+    When I press the statue's "Mode" button
+    Then the statue is in manual mode
+    And the statue's info shows "Mode: Manual"
+    When I press the statue's "Mode" button
+    Then the statue is in auto mode
+    And the statue's info shows "Mode: Auto"
+
+  @us2 @fixture:rescue-statue-base
+  Scenario: US2-6 - in auto mode the Rescue button is not shown; in manual mode it is
+    Then the statue does not show the "Rescue" button
+    When the statue is switched to manual mode
+    Then the statue shows the "Rescue" button
+
+  # =============================================================================================
+  # User Story 3 - Who can and can't be saved, and the slave and animal toggles
+  # =============================================================================================
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-1 - a new statue has both toggles on
+    Then the statue's slave toggle is on
+    And the statue's animal toggle is on
+    And the statue shows the "Rescue animals" button
+
+  @us3 @ideology @fixture:rescue-statue-base
+  Scenario: US3-1 - with Ideology, the slave toggle is shown and on
+    Given Ideology is active
+    Then the statue shows the "Rescue slaves" button
+    And the statue's slave toggle is on
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-2 - auto mode rescues a colony animal like a colonist
+    Given a downed colony-animal "Rex" lies 40 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Rex" is next to the statue
+    And the statue has 1 of 2 charges
+    And a rescue message naming "Rex" was posted
+
+  @us3 @ideology @fixture:rescue-statue-base
+  Scenario: US3-2 - auto mode with both toggles on rescues a slave and a colony animal
+    Given Ideology is active
+    And a downed slave "Sol" lies 40 cells east of the statue with 5% health
+    And a downed colony-animal "Rex" lies 42 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Sol" is next to the statue
+    And "Rex" is next to the statue
+    And the statue has 0 of 2 charges
+
+  @us3 @ideology @fixture:rescue-statue-base
+  Scenario: US3-3 - with the slave toggle off, slaves are skipped and colonists and animals still rescued
+    Given Ideology is active
+    And I press the statue's "Rescue slaves" button
+    And a downed slave "Sol" lies 40 cells east of the statue with 4% health
+    And a downed colonist "Ana" lies 42 cells east of the statue with 6% health
+    And a downed colony-animal "Rex" lies 44 cells east of the statue with 7% health
+    Then the statue's slave toggle is off
+    When the statue runs its auto check
+    Then "Sol" has not moved
+    And "Ana" is next to the statue
+    And "Rex" is next to the statue
+    And the statue has 0 of 2 charges
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-4 - with the animal toggle off, colony animals are skipped
+    Given I press the statue's "Rescue animals" button
+    And a downed colony-animal "Rex" lies 40 cells east of the statue with 5% health
+    And a downed colonist "Ana" lies 42 cells east of the statue with 8% health
+    Then the statue's animal toggle is off
+    When the statue runs its auto check
+    Then "Rex" has not moved
+    And "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-5 - colonists are rescued even with both toggles off
+    Given the statue's slave toggle is turned off
+    And the statue's animal toggle is turned off
+    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-6 - manual mode ignores the toggles for colony animals
+    Given the statue's slave toggle is turned off
+    And the statue's animal toggle is turned off
+    And the statue is switched to manual mode
+    And a downed colony-animal "Rex" lies 40 cells east of the statue with 5% health
+    When I use the statue's Rescue button on "Rex"
+    Then "Rex" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us3 @ideology @fixture:rescue-statue-base
+  Scenario: US3-6 - manual mode ignores the toggles for slaves
+    Given Ideology is active
+    And the statue's slave toggle is turned off
+    And the statue's animal toggle is turned off
+    And the statue is switched to manual mode
+    And a downed slave "Sol" lies 40 cells east of the statue with 5% health
+    When I use the statue's Rescue button on "Sol"
+    Then "Sol" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-7 - auto mode never rescues prisoners, guests, enemies or wild animals
+    Given a downed prisoner "Pim" lies 40 cells east of the statue with 5% health
+    And a downed guest "Gus" lies 42 cells east of the statue with 5% health
+    And a downed enemy "Eno" lies 44 cells east of the statue with 5% health
+    And a downed wild-animal "Wil" lies 46 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Pim" has not moved
+    And "Gus" has not moved
+    And "Eno" has not moved
+    And "Wil" has not moved
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-7 - manual mode can't target or rescue prisoners, guests, enemies or wild animals
+    Given the statue is switched to manual mode
+    And a downed prisoner "Pim" lies 40 cells east of the statue with 5% health
+    And a downed guest "Gus" lies 42 cells east of the statue with 5% health
+    And a downed enemy "Eno" lies 44 cells east of the statue with 5% health
+    And a downed wild-animal "Wil" lies 46 cells east of the statue with 5% health
+    Then the statue's Rescue button can't target "Pim"
+    And the statue's Rescue button can't target "Gus"
+    And the statue's Rescue button can't target "Eno"
+    And the statue's Rescue button can't target "Wil"
+    And trying the statue's rescue on "Pim" fails
+    And trying the statue's rescue on "Gus" fails
+    And trying the statue's rescue on "Eno" fails
+    And trying the statue's rescue on "Wil" fails
+    And the statue has 2 of 2 charges
+
+  @us3 @no-ideology @fixture:rescue-statue-base
+  Scenario: US3-8 - without Ideology there is no slave toggle and colonists and animals are rescued
+    Given Ideology is not active
+    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colony-animal "Rex" lies 42 cells east of the statue with 6% health
+    Then the statue does not show the "Rescue slaves" button
+    And the statue shows the "Rescue animals" button
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And "Rex" is next to the statue
+    And the statue has 0 of 2 charges
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-9 - auto mode skips pawns on anything that counts as a bed
+    Given a downed colonist "Ana" has collapsed on a "SleepingSpot" 40 cells east of the statue with 5% health
+    And a downed colonist "Bea" lies in a "Bed" 42 cells east of the statue with 5% health
+    And a downed colonist "Cal" lies in a "HospitalBed" 44 cells east of the statue with 5% health
+    And a downed colony-animal "Rex" has collapsed on a "AnimalBed" 46 cells east of the statue with 5% health
+    And a downed colony-animal "Max" lies in a "AnimalSleepingSpot" 48 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And "Bea" has not moved
+    And "Cal" has not moved
+    And "Rex" has not moved
+    And "Max" has not moved
+    And the statue has 2 of 2 charges
+
+  @us3 @fixture:rescue-statue-base
+  Scenario: US3-9 - manual mode can still rescue pawns on a sleeping spot or an animal bed
+    Given the statue is switched to manual mode
+    And a downed colonist "Ana" has collapsed on a "SleepingSpot" 40 cells east of the statue with 5% health
+    And a downed colony-animal "Rex" has collapsed on a "AnimalBed" 42 cells east of the statue with 5% health
+    When I use the statue's Rescue button on "Ana"
+    And I use the statue's Rescue button on "Rex"
+    Then "Ana" is next to the statue
+    And "Rex" is next to the statue
+    And the statue has 0 of 2 charges
+
+  # =============================================================================================
+  # User Story 4 - Building the statue (the bill, cost and skill rules are in rescue-statue-defs.feature)
+  # =============================================================================================
+
+  @us4 @fixture:rescue-statue-base
+  Scenario: US4-2 - a colonist with Artistic 6 can't make the statue; one with Artistic 7 can
+    Given a new colonist "Six" with Artistic 6 stands 30 cells east of the statue
+    And a new colonist "Sev" with Artistic 7 stands 32 cells east of the statue
+    Then "Six" can't make the rescue statue
+    And "Sev" can make the rescue statue
+
+  @us4 @fixture:rescue-statue-base
+  Scenario: US4-3 - a second new statue can't be placed on the same map
+    Then placing a new rescue statue at (120, 100) is refused with the one-per-map message
+
+  @us4 @fixture:rescue-statue-base
+  Scenario: US4-3 - a stored (packed-up) second statue can't be installed on the same map
+    Given a packed-up second rescue statue lies at (120, 105)
+    Then installing the packed-up second statue at (120, 100) is refused with the one-per-map message
+
+  @us4 @edge @fixture:rescue-statue-base
+  Scenario: US4-3 - a statue waiting to be installed also blocks a second one
+    Given the statue is packed up
+    And an install blueprint for the packed-up statue is placed at (110, 100)
+    Then placing a new rescue statue at (120, 100) is refused with the one-per-map message
+
+  @us4 @edge @fixture:rescue-statue-base
+  Scenario: US4-3 - moving the one statue elsewhere on the same map is allowed
+    Then moving the statue to (120, 100) is allowed
+
+  @us4 @fixture:rescue-statue-base
+  Scenario: US4-5 - a newly finished statue has 2 charges, auto mode, both toggles on and the brown look
+    Then the statue is at the "built" stage
+    And the statue has 2 of 2 charges
+    And the statue is in auto mode
+    And the statue's slave toggle is on
+    And the statue's animal toggle is on
+    And the statue has no upgrade pending
+    And the statue is drawn with the "RescueStatue_Brown" texture
+    And the statue's info shows "Stage: Built"
+
+  # =============================================================================================
+  # User Story 5 - Charges and recharging
+  # =============================================================================================
+
+  @us5 @fixture:rescue-statue-base
+  Scenario: US5-1 - a new statue shows 2 of 2 charges and a 3-day cooldown
+    Then the statue has 2 of 2 charges
+    And the statue's cooldown is 180000 ticks
+    And the statue's info shows "Charges: 2 / 2"
+    And the statue's info shows "3 days"
+
+  @us5 @fixture:rescue-statue-base
+  Scenario: US5-2 - one charge comes back per full cooldown, one at a time
+    Given the statue's charges are set to 0
+    When the statue is ticked for 179750 ticks
+    Then the statue has 0 of 2 charges
+    When the statue is ticked for 250 ticks
+    Then the statue has 1 of 2 charges
+    And the statue's recharge progress is 0 ticks
+    When the statue is ticked for 180000 ticks
+    Then the statue has 2 of 2 charges
+
+  @us5 @fixture:rescue-statue-base
+  Scenario: US5-3 - nothing builds up while the statue is full
+    When the statue is ticked for 120000 ticks
+    Then the statue has 2 of 2 charges
+    And the statue's recharge progress is 0 ticks
+    Given the statue's charges are set to 1
+    When the statue is ticked for 179750 ticks
+    Then the statue has 1 of 2 charges
+    When the statue is ticked for 250 ticks
+    Then the statue has 2 of 2 charges
+
+  @us5 @fixture:rescue-statue-base
+  Scenario: US5-4 - below the maximum the statue shows the time until the next charge
+    Then the statue's info does not show "Next charge in"
+    Given the statue's charges are set to 1
+    When the statue is ticked for 60000 ticks
+    Then the statue's info shows "Charges: 1 / 2"
+    And the statue's info shows "Next charge in"
+    And the statue's info shows "2 days"
+
+  @us5 @fixture:rescue-statue-base
+  Scenario: US5-5 - saving and loading keeps charges, recharge progress, mode, toggles, stage and the upgrade in progress
+    Given the statue has been upgraded to "gold"
+    And the statue's charges are set to 1
+    And the statue is ticked for 90000 ticks
+    And the statue is switched to manual mode
+    And the statue's slave toggle is turned off
+    And the statue's animal toggle is turned off
+    And I press the statue's "Upgrade" button
+    And 80 "Jade" is delivered to the statue
+    When I save and reload the game
+    Then the statue is at the "gold" stage
+    And the statue has 1 of 4 charges
+    And the statue's recharge progress is 90000 ticks
+    And the statue is in manual mode
+    And the statue's slave toggle is off
+    And the statue's animal toggle is off
+    And the statue has the "jade" upgrade pending
+    And the statue still needs 120 "Jade"
+    And the statue is drawn with the "RescueStatue_Gold" texture
+
+  # =============================================================================================
+  # User Story 6 - Upgrading the statue
+  # =============================================================================================
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-1 - upgrades are offered only in order, and none after jade
+    Then the statue's Upgrade button offers "500 silver"
+    And the statue's Upgrade button does not mention "gold"
+    And the statue's Upgrade button does not mention "jade"
+    Given the statue has been upgraded to "silver"
+    Then the statue's Upgrade button offers "200 gold"
+    And the statue's Upgrade button does not mention "jade"
+    Given the statue has been upgraded to "gold"
+    Then the statue's Upgrade button offers "200 jade"
+    Given the statue has been upgraded to "jade"
+    Then the statue does not show the "Upgrade" button
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-2 - the silver upgrade: 3 charges, 2.5-day cooldown, silver tree
+    When I press the statue's "Upgrade" button
+    Then the statue has the "silver" upgrade pending
+    When 500 "Silver" is delivered to the statue
+    Then the statue is at the "silver" stage
+    And the statue has no upgrade pending
+    And the statue has 3 of 3 charges
+    And the statue's cooldown is 150000 ticks
+    And the statue is drawn with the "RescueStatue_Silver" texture
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-3 - the gold upgrade: 4 charges, 2-day cooldown, silver with gold lines
+    Given the statue has been upgraded to "silver"
+    When I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    Then the statue is at the "gold" stage
+    And the statue has 4 of 4 charges
+    And the statue's cooldown is 120000 ticks
+    And the statue is drawn with the "RescueStatue_Gold" texture
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-4 - the jade upgrade: 5 charges, 1.5-day cooldown, green swirls, nothing more offered
+    Given the statue has been upgraded to "gold"
+    When I press the statue's "Upgrade" button
+    And 200 "Jade" is delivered to the statue
+    Then the statue is at the "jade" stage
+    And the statue has 5 of 5 charges
+    And the statue's cooldown is 90000 ticks
+    And the statue is drawn with the "RescueStatue_Jade" texture
+    And the statue does not show the "Upgrade" button
+
+  @us6 @slow @timeout:900 @fixture:rescue-statue-base
+  Scenario: US6-2 - colonists haul the silver to the statue by themselves and the upgrade installs
+    Given a new colonist "Hal" stands 5 cells east of the statue
+    And 500 "Silver" lie on the ground at (95, 108)
+    When I press the statue's "Upgrade" button
+    And I let the game run until the statue reaches the "silver" stage, at most 30000 ticks
+    Then the statue is at the "silver" stage
+    And the statue has 3 of 3 charges
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-5 - a part-delivered upgrade shows what's still needed and can be cancelled
+    When I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    Then the statue is at the "built" stage
+    And the statue still needs 300 "Silver"
+    And the statue's info shows "still needs 300 silver"
+    And the statue shows the "Cancel upgrade" button
+    When I press the statue's "Cancel upgrade" button
+    Then the statue has no upgrade pending
+    And the statue is at the "built" stage
+    And 200 "Silver" lie on the ground near the statue's spot
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-6 - an upgrade adds one charge right away as well as raising the maximum
+    Given the statue's charges are set to 1
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue has 2 of 3 charges
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-7 - recharge time already passed counts towards the shorter cooldown
+    Given the statue's charges are set to 0
+    And the statue is ticked for 100000 ticks
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue has 1 of 3 charges
+    And the statue's recharge progress is 100000 ticks
+    When the statue is ticked for 49750 ticks
+    Then the statue has 1 of 3 charges
+    When the statue is ticked for 250 ticks
+    Then the statue has 2 of 3 charges
+
+  @us6 @fixture:rescue-statue-base
+  Scenario: US6-7 - progress already past the new cooldown turns into a charge at the next tick
+    Given the statue's charges are set to 1
+    And the statue is ticked for 160000 ticks
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue has 2 of 3 charges
+    When the statue is ticked for 250 ticks
+    Then the statue has 3 of 3 charges
+
+  # =============================================================================================
+  # Edge cases
+  # =============================================================================================
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - a rescued pawn who is still close to death is not rescued again
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 8% health
+    When the statue runs its auto check
+    And the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - auto mode skips pawns within 2 tiles of the statue, and rescues one 3 tiles away
+    Given a downed colonist "Ana" lies 1 cells east of the statue with 5% health
+    And a downed colonist "Bea" lies 2 cells east of the statue with 5% health
+    And a downed colonist "Cal" lies 3 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And "Bea" has not moved
+    And "Cal" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @edge @us2 @fixture:rescue-statue-base
+  Scenario: Edge - manual mode can still pick a pawn already within 2 tiles
+    Given the statue is switched to manual mode
+    And a downed colonist "Bea" lies 2 cells east of the statue with 5% health
+    When I use the statue's Rescue button on "Bea"
+    Then "Bea" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - when every cell touching the statue is taken, the pawn lands on the nearest free reachable cell
+    Given every cell touching the statue has a standing colony animal on it
+    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Ana" lies on a free standable cell 2 cells from the statue
+    And the statue has 1 of 2 charges
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - a pawn never lands in a wall
+    Given walls fill every cell touching the statue except (102, 100)
+    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Ana" is at (102, 100)
+    And the statue has 1 of 2 charges
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - a statue walled in on every side rescues nobody and spends no charge
+    Given walls fill every cell touching the statue
+    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - a pawn being carried is not rescued until they are put down
+    Given a new colonist "Bo" stands 30 cells east of the statue
+    And a downed colonist "Ana" lies 31 cells east of the statue with 5% health
+    And "Bo" picks up "Ana"
+    When the statue runs its auto check
+    Then the statue has 2 of 2 charges
+    And no rescue message was posted
+    When "Bo" puts "Ana" down
+    And the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @edge @us2 @fixture:rescue-statue-base
+  Scenario: Edge - a pawn being carried can't be rescued by hand either
+    Given the statue is switched to manual mode
+    And a new colonist "Bo" stands 30 cells east of the statue
+    And a downed colonist "Ana" lies 31 cells east of the statue with 5% health
+    And "Bo" picks up "Ana"
+    Then trying the statue's rescue on "Ana" fails
+    And the statue has 2 of 2 charges
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - a pawn who dies before the check is not moved and costs no charge
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And "Ana" dies
+    When the statue runs its auto check
+    Then the corpse of "Ana" has not moved
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @edge @us5 @fixture:rescue-statue-base
+  Scenario: Edge - a packed-up statue rescues nobody, its cooldown pauses, and reinstalling keeps its state
+    Given the colony's standing colonists are drafted
+    And the statue has been upgraded to "silver"
+    And the statue's charges are set to 1
+    And the statue is ticked for 30000 ticks
+    And the statue's animal toggle is turned off
+    And a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    When the statue is packed up
+    And the game runs for 2500 ticks
+    And the packed-up statue is reinstalled at (100, 100)
+    Then "Ana" has not moved
+    And the statue is at the "silver" stage
+    And the statue has 1 of 3 charges
+    And the statue's recharge progress is 30000 ticks
+    And the statue is in auto mode
+    And the statue's animal toggle is off
+    And the statue's slave toggle is on
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 0 of 3 charges
+
+  @edge @us6 @fixture:rescue-statue-base
+  Scenario: Edge - deconstructing returns the normal share of the base cost and of installed upgrades
+    Given the statue has been upgraded to "silver"
+    When the statue is deconstructed
+    Then the "Silver" left near the statue's spot is the deconstruct share of 1000
+
+  @edge @us6 @fixture:rescue-statue-base
+  Scenario: Edge - materials delivered for an unfinished upgrade are dropped when the statue is destroyed
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 50 "Gold" is delivered to the statue
+    When the statue is destroyed
+    Then 50 "Gold" lie on the ground near the statue's spot
+
+  @edge @us1 @fixture:rescue-statue-base
+  Scenario: Edge - every rescue lands the pawn on a standable cell inside the map
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 5% health
+    And a downed colony-animal "Rex" lies 42 cells east of the statue with 5% health
+    When the statue runs its auto check
+    Then "Ana" lies on a free standable cell next to the statue
+    And "Rex" lies on a free standable cell next to the statue
