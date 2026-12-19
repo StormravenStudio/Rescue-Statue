@@ -163,7 +163,10 @@ description: "Task list for Rescue Statue (spec 001)"
 - [x] T039 [US5] In `Source/Building_RescueStatue.cs`, override `GetInspectString()`: base string, then lines 1–4 of contracts/gizmos-and-text.md "Inspect string" (stage, charges, next charge or recharge time, mode). Line 5 (upgrade needs) comes in T047.
 - [x] T040 [US5] Check the save/load and minify paths in `Source/Building_RescueStatue.cs`: all fields in `ExposeData` (T011) round-trip, the minified statue doesn't tick, and reinstalling keeps state (FR-025). Fix anything missing.
 - [x] T041 [US5] Create `Pickle/Steps/ChargeSteps.cs` with the custom steps the QA Analyst lists for US5: advance N ticks on a statue by calling `TickRare` N/250 times on the main thread, assert `Charges`, `MaxCharges`, `CooldownTicks`, `RechargeTicks`, read the inspect string, set a full test state (charges, recharge progress, mode, toggles), minify and reinstall the statue. Save and reload use the `I save and reload the game` step in `MasterSaveSteps.cs` (already built: saves to its own new file, never over the master).
-- [ ] T042 [US5] Build both projects; the test-engineer runs the US5 scenarios. Record results.
+- [x] T042 [US5] Build both projects; the test-engineer runs the US5 scenarios. Record results.
+  - Run 2026-12-19 01:49-01:53 (commit 8034055), one scenario per run: US5-1, US5-2, US5-3, US5-4 **4/4 passed** (reports `2026-12-19_014937`, `_015002`, `_015027`, `_015051`). loads-cleanly **6/6** (`_014921`). Regression after the inspect-string change: US1 **18/18** (`_015121`), US2 **9/9** (`_015230`).
+  - Not run yet, by design: US5-5 (save/load incl. the upgrade in progress) and the packed-up edge case use the upgrade steps (`the statue has been upgraded to`, `is delivered to the statue`, the Upgrade button), which come with US6 (T047, T049). Run them with the US6 scenarios in T050.
+  - T040 found nothing to fix: `ExposeData` covers every field, a packed-up statue isn't spawned so it doesn't tick, and `initialized` is saved so reinstalling keeps state. T039 now joins inspect lines with `\n` (no `\r\n`, no trailing blank line).
 
 **Checkpoint**: the charge limit and its display work; state is save-safe.
 
@@ -184,7 +187,7 @@ description: "Task list for Rescue Statue (spec 001)"
 - [ ] T047 [US6] In `Source/Building_RescueStatue.cs`, add gizmo 5 **Upgrade** (label/desc name the next stage and its cost) and gizmo 6 **Cancel upgrade**, as contracts/gizmos-and-text.md, and inspect line 5 `RescueStatue_Inspect_UpgradeNeeds`.
 - [ ] T048 [US6] In `Source/Building_RescueStatue.cs`, override `Destroy(DestroyMode mode)` (or `DeSpawn`, whichever runs before the map is lost) per data-model.md "Destroy / deconstruct": always drop `innerContainer` near the statue; on `DestroyMode.Deconstruct` also drop, for each installed stage 1..stage, `GenMath.RoundRandom(count × def.resourcesFractionWhenDeconstructed)` of its material. Don't drop on minify (`DestroyMode` / despawn for minifying keeps the container inside the statue).
 - [ ] T049 [US6] Create `Pickle/Steps/UpgradeSteps.cs` with the custom steps the QA Analyst lists for US6: order/cancel an upgrade, put N of a material straight into the statue's container and trigger the install, assert `StillNeeded`, read the Upgrade gizmo's label, count a material on the ground next to the statue, deconstruct the statue, spawn a material stack in a stockpile and run ticks until a hauler finishes (generous tick limit).
-- [ ] T050 [US6] Build both projects; the test-engineer runs the US6 scenarios. Record results.
+- [ ] T050 [US6] Build both projects; the test-engineer runs the US6 scenarios, plus US5-5 and the packed-up edge case (held back from T042 because they need the upgrade steps). Record results.
 
 **Checkpoint**: all user stories work on their own and together.
 
