@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<LanguageData>
+
+  <!-- Messages -->
+  <RescueStatue_Rescued>{0} was pulled to safety by the Rescue Statue.</RescueStatue_Rescued>
+  <RescueStatue_UpgradeInstalled>The Rescue Statue has been upgraded: {0}.</RescueStatue_UpgradeInstalled>
+  <RescueStatue_OnePerMap>Only one Rescue Statue can stand on each map.</RescueStatue_OnePerMap>
+  <RescueStatue_NoCharges>No charges left. Next charge in {0}.</RescueStatue_NoCharges>
+
+  <!-- Stage names -->
+  <RescueStatue_Stage_Built>built</RescueStatue_Stage_Built>
+  <RescueStatue_Stage_Silver>silver</RescueStatue_Stage_Silver>
+  <RescueStatue_Stage_Gold>gold</RescueStatue_Stage_Gold>
+  <RescueStatue_Stage_Jade>jade</RescueStatue_Stage_Jade>
+
+  <!-- Modes -->
+  <RescueStatue_Mode_Auto>Auto</RescueStatue_Mode_Auto>
+  <RescueStatue_Mode_Manual>Manual</RescueStatue_Mode_Manual>
+
+  <!-- Gizmos -->
+  <RescueStatue_Command_Mode>Mode: {0}</RescueStatue_Command_Mode>
+  <RescueStatue_Command_ModeDesc>Switch between Auto and Manual.\n\nAuto: the statue pulls in downed colonists, slaves and colony animals by itself when they are close to death (10% health or less, or bleeding out within 2 hours).\n\nManual: the statue waits for you to pick a downed pawn, whatever their health.</RescueStatue_Command_ModeDesc>
+  <RescueStatue_Command_Rescue>Rescue</RescueStatue_Command_Rescue>
+  <RescueStatue_Command_RescueDesc>Pick a downed colonist, slave or colony animal anywhere on this map. The statue pulls them to its base, using one charge. It does not heal them.</RescueStatue_Command_RescueDesc>
+  <RescueStatue_Command_ToggleSlaves>Rescue slaves</RescueStatue_Command_ToggleSlaves>
+  <RescueStatue_Command_ToggleSlavesDesc>Auto mode only. When on, the statue also rescues downed slaves who are close to death. In manual mode you can always pick a slave.</RescueStatue_Command_ToggleSlavesDesc>
+  <RescueStatue_Command_ToggleAnimals>Rescue animals</RescueStatue_Command_ToggleAnimals>
+  <RescueStatue_Command_ToggleAnimalsDesc>Auto mode only. When on, the statue also rescues downed colony animals who are close to death. In manual mode you can always pick an animal.</RescueStatue_Command_ToggleAnimalsDesc>
+  <RescueStatue_Command_Upgrade>Upgrade: {0} ({1})</RescueStatue_Command_Upgrade>
+  <RescueStatue_Command_UpgradeDesc>Order the {0} upgrade. Haulers bring {1} to the statue. Once it is all delivered, the statue gains one more charge (and one charge right away), recharges faster and changes its look.</RescueStatue_Command_UpgradeDesc>
+  <RescueStatue_Command_CancelUpgrade>Cancel upgrade</RescueStatue_Command_CancelUpgrade>
+  <RescueStatue_Command_CancelUpgradeDesc>Cancel the upgrade in progress. Anything already delivered is dropped next to the statue.</RescueStatue_Command_CancelUpgradeDesc>
+
+  <!-- Inspect panel -->
+  <RescueStatue_Inspect_Stage>Stage: {0}</RescueStatue_Inspect_Stage>
+  <RescueStatue_Inspect_Charges>Charges: {0} / {1}</RescueStatue_Inspect_Charges>
+  <RescueStatue_Inspect_NextCharge>Next charge in: {0}</RescueStatue_Inspect_NextCharge>
+  <RescueStatue_Inspect_Cooldown>Recharge time: {0} per charge</RescueStatue_Inspect_Cooldown>
+  <RescueStatue_Inspect_Mode>Mode: {0}</RescueStatue_Inspect_Mode>
+  <RescueStatue_Inspect_UpgradeNeeds>Upgrading to {0}: still needs {1}</RescueStatue_Inspect_UpgradeNeeds>
+
+</LanguageData>
