@@ -708,7 +708,9 @@ Feature: Rescue Statue
     And the statue is in auto mode
     And the statue's animal toggle is off
     And the statue's slave toggle is on
-    When the statue runs its auto check
+    # Ana heals while the pause runs and may end up just above 10%; she was eligible (below 10%) the whole pause, now lower her again
+    When the health of "Ana" drops below 10%
+    And the statue runs its auto check
     Then "Ana" is next to the statue
     And the statue has 0 of 3 charges
 

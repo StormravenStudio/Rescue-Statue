@@ -6,6 +6,8 @@ Written by the QA Analyst before any code. Test files:
 - `Pickle/Features/rescue-statue-defs.feature`: no save needed (`@no-fixture`). Bill, cost, allowed stone, Artistic 7, 2×2 size, stage table (4 stages, charges, cooldowns, upgrade costs), and the US6 hauling job's def `RescueStatue_HaulUpgradeMaterials` (scenario "US6 - the upgrade hauling job exists as a def", `@us6`, runs from T050).
 - `Pickle/Features/loads-cleanly.feature`: loads after Harmony; `RescueStatue`, `Make_RescueStatue` exist; the 4 stage textures and every text key exist; no errors, and no warnings involving Rescue Statue, at startup (vanilla and DLC warnings listed, not failed). It checks only what exists after the foundation phase (changed 2026-12-18 after the first test run: the hauling def check moved to the defs file, not dropped). Once T046 is built, the QA Analyst adds the hauling def back to loads-cleanly too.
 
+- Change 2026-12-19 (T050 test fix): in the packed-up edge scenario Ana healed from below 10% to 10.1% during the 2500-tick pause, so the reinstalled statue correctly skipped her (spec FR-007); the scenario now lowers her below 10% again (`the health of "Ana" drops below 10%`) just before the auto check. She is still below 10% during the pause, so "rescues nobody while packed up" is still proven. Risk: that step fails setup if she happens to still be under 10% after the pause.
+
 ## Coverage
 
 | Spec | Test scenario(s) |
