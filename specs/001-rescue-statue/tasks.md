@@ -122,7 +122,9 @@ description: "Task list for Rescue Statue (spec 001)"
 - [x] T029 [US4] Fill in `Source/PlaceWorker_OnePerMap.cs` per research R11: `AllowsPlacing` refuses when the map already has a `RescueStatue` or a `Blueprint_Install` of one, other than `thingToIgnore`; returns `"RescueStatue_OnePerMap".Translate()`. Moving the same statue on its map is allowed.
 - [x] T030 [US4] Confirm `Building_RescueStatue.SpawnSetup` (T011) gives a brand-new statue Charges 2, Stage 0, Auto, both toggles on, and that a reinstalled statue keeps its state (the `initialized` flag in data-model.md `Building_RescueStatue.initialized`).
 - [x] T031 [US4] Create `Pickle/Steps/BuildSteps.cs` with the custom steps the QA Analyst lists for US4: find the recipe for RescueStatue and assert users, research, skill and cost; call `PawnSatisfiesSkillRequirements` for a pawn with Artistic set to 6 and 7; call `PlaceWorker_OnePerMap.AllowsPlacing` with a statue, an install blueprint, and the same statue as `thingToIgnore`.
-- [ ] T032 [US4] Build both projects; the test-engineer runs the US4 scenarios. Record results.
+- [x] T032 [US4] Build both projects; the test-engineer runs the US4 scenarios. Record results.
+  - Run 2026-12-19 01:37 (`-Filter "@us4"`, commit 97459f9): **10/10 passed** (report `2026-12-19_013731`), covering US4-1, US4-2, US4-3 (new statue, packed-up statue, install blueprint, moving the one statue) and US4-5. loads-cleanly **6/6** (`2026-12-19_013814`). US4-4 (a second map allows placement) is manual check M5.
+  - Note: T029 also refuses placement while a build blueprint or construction frame of the statue exists on the map (not listed in R11, same one-per-map rule).
 
 **Checkpoint**: Stories 1, 2 and 4 together are the minimum product.
 
