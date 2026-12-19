@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
@@ -325,18 +326,38 @@ namespace RescueStatue
             for (int i = 0; i < pawns.Count; i++)
             {
                 Pawn p = pawns[i];
-                if (p.Downed && IsEligible(p, s, manual: false) && IsCloseToDeath(p, ext))
+                try
                 {
-                    into.Add(p);
+                    if (p.Downed && IsEligible(p, s, manual: false) && IsCloseToDeath(p, ext))
+                    {
+                        // Read the health now, so the sort below touches no pawn and cannot throw.
+                        sortHealth[p] = p.health.summaryHealth.SummaryHealthPercent;
+                        into.Add(p);
+                    }
+                }
+                catch (Exception e)
+                {
+                    WarnPawn(p, e);
                 }
             }
 
             into.Sort(CompareByHealth);
+            sortHealth.Clear();
+        }
+
+        /// <summary>Health read per pawn during collection; reused so nothing is allocated per tick.</summary>
+        private static readonly Dictionary<Pawn, float> sortHealth = new Dictionary<Pawn, float>();
+
+        /// <summary>Logs a warning once per pawn when another mod's data makes a pawn unreadable.</summary>
+        internal static void WarnPawn(Pawn p, Exception e)
+        {
+            int id = p?.thingIDNumber ?? 0;
+            Log.WarningOnce($"[Rescue Statue] Skipping pawn {p?.LabelShort ?? "?"} ({p?.ThingID ?? "?"}) in the auto check: {e}", id ^ 0x5E5C0E);
         }
 
         private static int CompareByHealth(Pawn a, Pawn b)
         {
-            int byHealth = a.health.summaryHealth.SummaryHealthPercent.CompareTo(b.health.summaryHealth.SummaryHealthPercent);
+            int byHealth = sortHealth[a].CompareTo(sortHealth[b]);
             return byHealth != 0 ? byHealth : a.thingIDNumber.CompareTo(b.thingIDNumber);
         }
     }

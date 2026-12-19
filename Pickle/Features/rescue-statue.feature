@@ -48,7 +48,8 @@ Feature: Rescue Statue
   How time works:
   - "the statue runs its auto check" calls the check that TickRare runs, once, right now.
   - "the statue is ticked for N ticks" calls only the statue's TickRare N/250 times (pawns don't
-    tick, so nobody bleeds, heals, or wanders off).
+    tick, so nobody bleeds, heals, or wanders off). It calls TickRare directly and bypasses the
+    game's tick scheduling; @real-ticks scenarios use the real loop instead.
   - "the game runs for N ticks" runs the whole game for N real ticks.
 
   Ideology: scenarios tagged @ideology need Ideology active; @no-ideology need it inactive.
@@ -759,3 +760,89 @@ Feature: Rescue Statue
     Given a downed colony-animal "Rex" lies 42 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Rex" lies on a free standable cell next to the statue
+
+  # =============================================================================================
+  # Real game ticks (playtest 1 bug, 2026-12-19)
+  # In RimWorld 1.7 the game calls TickRare() on a rare-ticking building that is also an IThingHolder
+  # only when two timing checks line up, so FR-007 (auto check every 250 ticks) and FR-019 (recharge)
+  # never ran in a real game. Every scenario above that calls TickRare() directly ("the statue is
+  # ticked for N ticks", "the statue runs its auto check") cannot see this. The scenarios below
+  # drive the statue ONLY through the game's own tick loop ("the game runs for N ticks", which calls
+  # Find.TickManager.DoSingleTick). They must FAIL on the code before the fix and pass after.
+  # Filter: -Filter real-ticks   (or @playtest1-bug)
+  #
+  # 500 consecutive ticks always contain exactly two 250-tick intervals, whatever the statue's
+  # thing ID, so the result does not depend on where the statue's own tick bucket falls.
+  # Pawns do tick here (unlike "ticked for"): the colonists are drafted and the downed pawn is
+  # 40 cells away, so nobody wanders to the statue by themselves.
+  # =============================================================================================
+
+  @real-ticks @playtest1-bug @us1 @fr-007 @master-save
+  Scenario: Real ticks - FR-007 - auto mode rescues a far-away colonist under 10% within 500 game ticks
+    Given the colony's standing colonists are drafted
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And "Ana" is still downed
+    And the statue has 1 of 2 charges
+    And a rescue message naming "Ana" was posted
+
+  @real-ticks @playtest1-bug @us1 @fr-007 @master-save
+  Scenario: Real ticks - FR-007 - the rescue is not a one-off: a second pawn downed later is rescued by a later check
+    Given the colony's standing colonists are drafted
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    Given a downed colonist "Bea" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Bea" is next to the statue
+    And the statue has 0 of 2 charges
+
+  @real-ticks @playtest1-bug @us2 @fr-007 @master-save
+  Scenario: Real ticks - FR-007 - manual mode still rescues nobody by itself over real ticks
+    Given the colony's standing colonists are drafted
+    And the statue is switched to manual mode
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is not next to the statue
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @real-ticks @playtest1-bug @us5 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - recharge progress grows while the game runs and the statue is below its maximum
+    Given the colony's standing colonists are drafted
+    And the statue's charges are set to 1
+    And the statue's recharge progress is 0 ticks
+    When the game runs for 500 ticks
+    Then the statue's recharge progress is between 250 and 500 ticks
+    And the statue has 1 of 2 charges
+
+  @real-ticks @playtest1-bug @us5 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - recharge also runs from 0 charges and keeps counting over a longer run
+    Given the colony's standing colonists are drafted
+    And the statue's charges are set to 0
+    When the game runs for 1000 ticks
+    Then the statue's recharge progress is between 750 and 1000 ticks
+    And the statue has 0 of 2 charges
+
+  @real-ticks @playtest1-bug @us5 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - nothing builds up over real ticks while the statue is full
+    Given the colony's standing colonists are drafted
+    When the game runs for 500 ticks
+    Then the statue has 2 of 2 charges
+    And the statue's recharge progress is 0 ticks
+
+  @real-ticks @playtest1-bug @us5 @us6 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - a statue holding part-delivered upgrade materials still recharges and rescues
+    # Holding delivered materials is exactly what makes the building an active IThingHolder holder
+    Given the colony's standing colonists are drafted
+    And I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    And the statue's charges are set to 1
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 0 of 2 charges
+    And the statue's recharge progress is between 250 and 500 ticks
+    And the statue still needs 300 "Silver"

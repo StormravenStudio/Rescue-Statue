@@ -128,7 +128,14 @@ namespace RescueStatue
             RescueUtility.CollectAutoTargets(this, tmpAutoTargets);
             for (int i = 0; i < tmpAutoTargets.Count && charges > 0; i++)
             {
-                TrySpendChargeFor(tmpAutoTargets[i]);
+                try
+                {
+                    TrySpendChargeFor(tmpAutoTargets[i]);
+                }
+                catch (System.Exception e)
+                {
+                    RescueUtility.WarnPawn(tmpAutoTargets[i], e);
+                }
             }
 
             tmpAutoTargets.Clear();
@@ -328,16 +335,17 @@ namespace RescueStatue
 
         public override void TickRare()
         {
-            base.TickRare();
-            if (!Spawned)
+            // Our own work first, so an exception thrown by another mod's comp in base.TickRare()
+            // can't stop it.
+            if (Spawned)
             {
-                // Packed up (held by a MinifiedThing): no recharge, no upgrade work (research R3).
-                return;
+                // (Packed up, held by a MinifiedThing: no recharge, no upgrade work, research R3.)
+                TryInstallUpgrade();
+                TickRecharge();
+                DoAutoCheck();
             }
 
-            TryInstallUpgrade();
-            TickRecharge();
-            DoAutoCheck();
+            base.TickRare();
         }
 
         /// <summary>

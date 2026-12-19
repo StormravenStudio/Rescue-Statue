@@ -38,6 +38,21 @@ namespace RescueStatue.Steps
             ctx.Assert(failure == null, failure);
         }
 
+        [Then("the statue's recharge progress is between {int} and {int} ticks")]
+        public async Task RechargeProgressBetween(PickleContext ctx, int min, int max)
+        {
+            string failure = await OnMain(() =>
+            {
+                ctx.Require(min <= max, $"the range is empty: {min} is more than {max}");
+                Building_RescueStatue statue = RequireStatue(ctx);
+                int value = statue.RechargeTicks;
+                return value >= min && value <= max
+                    ? null
+                    : $"expected recharge progress between {min} and {max} ticks, the statue has {value} (charges {statue.Charges} of {statue.MaxCharges})";
+            });
+            ctx.Assert(failure == null, failure);
+        }
+
         [When("the packed-up statue is reinstalled at \\({int}, {int}\\)", TimeoutSeconds = 30)]
         public Task Reinstalled(PickleContext ctx, int x, int z)
         {
