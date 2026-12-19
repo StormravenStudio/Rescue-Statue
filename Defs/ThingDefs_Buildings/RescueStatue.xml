@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+  <ThingDef ParentName="SculptureBase">
+    <defName>RescueStatue</defName>
+    <label>rescue statue</label>
+    <description>A tree of life carved from stone and set with silver and jade. When one of your people is downed anywhere on the map, the statue can pull them to its base in a flash of light: by itself when they are close to death, or when you pick them yourself. It only moves them and never heals: someone still has to treat their wounds.\n\nIt holds a few charges that slowly come back over time. Upgrade it with silver, then gold, then jade for more charges, faster recharging and a finer look.\n\nOnly one rescue statue can stand on each map.</description>
+    <thingClass>RescueStatue.Building_RescueStatue</thingClass>
+    <size>(2,2)</size>
+    <tickerType>Rare</tickerType>
+    <castEdgeShadows>true</castEdgeShadows>
+    <graphicData>
+      <graphicClass>Graphic_Single</graphicClass>
+      <!-- Fallback and icon. At runtime the look comes from the stage table below. -->
+      <texPath>Things/Building/RescueStatue/RescueStatue_Brown</texPath>
+      <drawSize>(2.6,2.6)</drawSize>
+    </graphicData>
+    <uiIconScale>0.8</uiIconScale>
+    <fillPercent>0.5</fillPercent>
+    <rotatable>false</rotatable>
+    <canOverlapZones>false</canOverlapZones>
+    <stuffCategories Inherit="False">
+      <li>Stony</li>
+    </stuffCategories>
+    <costStuffCount>500</costStuffCount>
+    <costList>
+      <Silver>500</Silver>
+      <Jade>50</Jade>
+    </costList>
+    <statBases>
+      <MaxHitPoints>300</MaxHitPoints>
+      <Mass>30</Mass>
+      <Beauty>400</Beauty>
+      <WorkToMake>105000</WorkToMake>
+    </statBases>
+    <recipeMaker>
+      <skillRequirements>
+        <Artistic>7</Artistic>
+      </skillRequirements>
+    </recipeMaker>
+    <building>
+      <paintable>false</paintable>
+    </building>
+    <thingSetMakerTags Inherit="False" />
+    <tradeTags Inherit="False" />
+    <!-- Re-listed without CompProperties_Styleable: an Ideology style would replace the stage look. -->
+    <comps Inherit="False">
+      <li>
+        <compClass>CompQuality</compClass>
+      </li>
+      <li Class="CompProperties_Art">
+        <nameMaker>NamerArtSculpture</nameMaker>
+        <descriptionMaker>ArtDescription_Sculpture</descriptionMaker>
+        <canBeEnjoyedAsArt>true</canBeEnjoyedAsArt>
+      </li>
+      <li Class="CompProperties_MeditationFocus">
+        <statDef>MeditationFocusStrength</statDef>
+        <focusTypes>
+          <li>Artistic</li>
+        </focusTypes>
+        <offsets>
+          <li Class="FocusStrengthOffset_Quality">
+            <curve>
+              <points>
+                <li>(0,0.12)</li>
+                <li>(1,0.16)</li>
+                <li>(2,0.20)</li>
+                <li>(3,0.22)</li>
+                <li>(4,0.24)</li>
+                <li>(5,0.26)</li>
+                <li>(6,0.28)</li>
+              </points>
+            </curve>
+          </li>
+          <li Class="FocusStrengthOffset_BuildingDefsWithQuality">
+            <defs>
+              <li>SculptureSmall</li>
+              <li>SculptureLarge</li>
+              <li>SculptureGrand</li>
+            </defs>
+            <radius>9.9</radius>
+            <maxBuildings>8</maxBuildings>
+            <focusPerQuality>
+              <points>
+                <li>(0,0.0)</li>
+                <li>(1,0.0)</li>
+                <li>(2,0.01)</li>
+                <li>(3,0.01)</li>
+                <li>(4,0.01)</li>
+                <li>(5,0.02)</li>
+                <li>(6,0.02)</li>
+              </points>
+            </focusPerQuality>
+            <explanationKey>MeditationFocusPerSculpture</explanationKey>
+            <explanationKeyAbstract>MeditationFocusPerSculptureAbstract</explanationKeyAbstract>
+          </li>
+        </offsets>
+      </li>
+    </comps>
+    <!-- Added to the inherited PlaceWorker_MeditationOffsetBuildingsNear. -->
+    <placeWorkers>
+      <li>RescueStatue.PlaceWorker_OnePerMap</li>
+    </placeWorkers>
+    <modExtensions>
+      <li Class="RescueStatue.RescueStatueExtension">
+        <!-- Informational only: the check runs on TickRare (every 250 ticks), so changing this has no effect. -->
+        <checkIntervalTicks>250</checkIntervalTicks>
+        <healthThreshold>0.10</healthThreshold>
+        <bleedOutHoursThreshold>2</bleedOutHoursThreshold>
+        <autoSkipRadius>2</autoSkipRadius>
+        <stages>
+          <li>
+            <labelKey>RescueStatue_Stage_Built</labelKey>
+            <maxCharges>2</maxCharges>
+            <cooldownDays>3</cooldownDays>
+            <texPath>Things/Building/RescueStatue/RescueStatue_Brown</texPath>
+          </li>
+          <li>
+            <labelKey>RescueStatue_Stage_Silver</labelKey>
+            <maxCharges>3</maxCharges>
+            <cooldownDays>2.5</cooldownDays>
+            <upgradeCost>
+              <Silver>500</Silver>
+            </upgradeCost>
+            <texPath>Things/Building/RescueStatue/RescueStatue_Silver</texPath>
+          </li>
+          <li>
+            <labelKey>RescueStatue_Stage_Gold</labelKey>
+            <maxCharges>4</maxCharges>
+            <cooldownDays>2</cooldownDays>
+            <upgradeCost>
+              <Gold>200</Gold>
+            </upgradeCost>
+            <texPath>Things/Building/RescueStatue/RescueStatue_Gold</texPath>
+          </li>
+          <li>
+            <labelKey>RescueStatue_Stage_Jade</labelKey>
+            <maxCharges>5</maxCharges>
+            <cooldownDays>1.5</cooldownDays>
+            <upgradeCost>
+              <Jade>200</Jade>
+            </upgradeCost>
+            <texPath>Things/Building/RescueStatue/RescueStatue_Jade</texPath>
+          </li>
+        </stages>
+      </li>
+    </modExtensions>
+  </ThingDef>
+
+</Defs>

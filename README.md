@@ -16,6 +16,29 @@ Status: in development.
 
 - RimWorld 1.7
 - [Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077) (hard dependency)
+- Ideology is optional: slaves are only rescued when the DLC is active.
+
+## What it does
+
+- Auto mode: every so often the statue checks the map and rescues anyone
+  critically hurt (10% health or less, or bleeding out soon). Manual mode: you
+  pick who to rescue with the statue's Rescue button.
+- Slaves (with Ideology) and colony animals each have a toggle for auto mode; colonists are always rescued.
+- Pawns land on a free, walkable cell next to the statue. If the statue is
+  walled in, nobody is rescued and no charge is spent.
+- Charges recharge over time. Upgrades (silver, gold, jade) are delivered to the
+  statue by your colonists and give more charges and a shorter cooldown.
+- Made at the sculptor's table. Only one statue per map; you can pack it up and
+  move it, and it keeps its state.
+
+## Building
+
+```
+dotnet build Source/RescueStatue.csproj
+```
+
+The assembly goes to `Assemblies/`. Tests (Pickle) are built separately; see
+`specs/001-rescue-statue/quickstart.md`.
 
 ## Credits
 

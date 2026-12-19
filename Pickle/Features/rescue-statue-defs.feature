@@ -1,0 +1,67 @@
+Feature: Rescue Statue - building rules and stage table (no save needed)
+  The parts of spec 001 that live in the mod's data and can be checked at the main menu,
+  without a loaded colony: the sculptor's table bill, its cost and skill, the statue's size,
+  the charges, cooldown and cost of each stage (FR-001, FR-018, FR-021, User Story 4), and the
+  upgrade hauling job's def (User Story 6).
+  The same rules are also checked on a live statue in rescue-statue.feature.
+
+  The custom steps here are implemented by T056 (Pickle/Steps/DefSteps.cs). What each step must
+  check, exactly, is in specs/001-rescue-statue/qa-report.md, "Defs (no save)". A def name in
+  quotes that doesn't exist is a setup error, never a pass, so a typo can't make a "can't" step
+  pass.
+
+  # ---------------------------------------------------------------------------------------------
+  # User Story 4 - Building the statue (FR-001)
+  # ---------------------------------------------------------------------------------------------
+  @us4 @no-fixture
+  Scenario: US4-1 - the sculptor's table offers the statue with no research
+    Then the sculptor's table offers a bill for the rescue statue
+    And the rescue statue bill needs no research
+
+  # "Any kind" of stone block: whatever stone blocks the loaded mods have. Wood, steel and silver
+  # are refused as the statue's material (silver is still part of the fixed cost).
+  @us4 @no-fixture
+  Scenario: US4-1 - the statue costs 500 stone blocks of any kind, 500 silver and 50 jade
+    Then the rescue statue costs 500 stone blocks of any kind, 500 silver and 50 jade
+    And the rescue statue can be made from "BlocksGranite"
+    And the rescue statue can be made from "BlocksMarble"
+    And the rescue statue can be made from "BlocksLimestone"
+    And the rescue statue can't be made from "WoodLog"
+    And the rescue statue can't be made from "Steel"
+    And the rescue statue can't be made from "Silver"
+
+  @us4 @no-fixture
+  Scenario: US4-2 - the bill needs Artistic 7
+    Then the rescue statue bill needs Artistic 7
+
+  @us4 @no-fixture
+  Scenario: the statue is 2 by 2, like a large sculpture
+    Then the rescue statue is 2 by 2
+
+  # ---------------------------------------------------------------------------------------------
+  # FR-018 / FR-021 - stage table as approved
+  # Stage names map to the stage table in order: built = 0, silver = 1, gold = 2, jade = 3.
+  # ---------------------------------------------------------------------------------------------
+  @us5 @us6 @no-fixture
+  Scenario: FR-018 - each stage has the approved charges and cooldown
+    Then stage "built" of the rescue statue has 2 charges and a "3" day cooldown
+    And stage "silver" of the rescue statue has 3 charges and a "2.5" day cooldown
+    And stage "gold" of the rescue statue has 4 charges and a "2" day cooldown
+    And stage "jade" of the rescue statue has 5 charges and a "1.5" day cooldown
+
+  # Three upgrades, so four stages in all: the built statue plus silver, gold and jade.
+  @us6 @no-fixture
+  Scenario: FR-021 - there are exactly three upgrades, each costing the approved material
+    Then the rescue statue has 4 stages
+    And stage "silver" of the rescue statue costs 500 "Silver" to reach
+    And stage "gold" of the rescue statue costs 200 "Gold" to reach
+    And stage "jade" of the rescue statue costs 200 "Jade" to reach
+
+  # ---------------------------------------------------------------------------------------------
+  # User Story 6 - Upgrading the statue (FR-022): the hauling job's def
+  # Moved here from loads-cleanly.feature: the def only exists once T046 is built, so this runs
+  # with the US6 scenarios (T050), not with T014. Pickle's stock step, nothing to implement.
+  # ---------------------------------------------------------------------------------------------
+  @us6 @no-fixture
+  Scenario: US6 - the upgrade hauling job exists as a def
+    Then def "RescueStatue_HaulUpgradeMaterials" exists

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+  <!-- Sends haulers with the upgrade materials to the rescue statue. Vanilla HaulToContainer job. -->
+  <WorkGiverDef>
+    <defName>RescueStatue_HaulUpgradeMaterials</defName>
+    <label>haul materials to the rescue statue</label>
+    <giverClass>RescueStatue.WorkGiver_HaulToRescueStatue</giverClass>
+    <workType>Hauling</workType>
+    <verb>haul</verb>
+    <gerund>hauling materials to</gerund>
+    <priorityInType>30</priorityInType>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>

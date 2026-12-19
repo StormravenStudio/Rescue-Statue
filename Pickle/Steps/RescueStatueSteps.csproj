@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Custom Pickle steps for Rescue Statue. RimWorld 1.7 only (net10.0).
+       Output goes to ..\Assemblies\ (Pickle/Assemblies/), the only folder Pickle loads
+       step DLLs from. The game itself never loads this DLL and the mod's own DLL never
+       references Pickle, so the mod loads cleanly with or without Pickle. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>RescueStatue.Steps</RootNamespace>
+    <AssemblyName>RescueStatue.Steps</AssemblyName>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <OutputPath>..\Assemblies\</OutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PickleAssemblies Condition="'$(PickleAssemblies)' == ''">$(RimWorldPath)\..\..\workshop\content\294100\3791648678\1.7\Assemblies</PickleAssemblies>
+    <HarmonyModPath Condition="'$(HarmonyModPath)' == ''">$(RimWorldPath)\..\..\workshop\content\294100\2009463077</HarmonyModPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4984-unstable" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!-- Everything below is loaded by the game before Pickle loads this DLL; never copy it. -->
+  <ItemGroup>
+    <!-- Harmony 3.0 from the Harmony mod (1.7), for a message-recording postfix if needed. -->
+    <Reference Include="0Harmony">
+      <HintPath>$(HarmonyModPath)\1.7\Assemblies\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="RimWorks.Pickle">
+      <HintPath>$(PickleAssemblies)\RimWorks.Pickle.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- The mod's own DLL. Build Source/RescueStatue.csproj first. -->
+    <Reference Include="RescueStatue">
+      <HintPath>..\..\Assemblies\RescueStatue.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <RimWorldModsPath Condition="'$(RimWorldModsPath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Mods</RimWorldModsPath>
+    <ModPublishDir>$(RimWorldModsPath)\RescueStatue</ModPublishDir>
+  </PropertyGroup>
+
+  <!-- The mod's own build copies Pickle/ to the Mods folder; this keeps the step DLL
+       there up to date when only the steps project is rebuilt. -->
+  <Target Name="PublishStepsToModsFolder" AfterTargets="Build">
+    <ItemGroup>
+      <StepAssemblies Include="$(ProjectDir)..\Assemblies\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(StepAssemblies)" DestinationFolder="$(ModPublishDir)\Pickle\Assemblies" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
