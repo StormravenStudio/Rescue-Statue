@@ -1064,12 +1064,14 @@ Feature: Rescue Statue
   @us6 @c3 @master-save
   Scenario: US6-9 - a statue from a save made before C3 (no saved work) starts at no work done
     Given I press the statue's "Upgrade" button
-    And 200 "Silver" is delivered to the statue
+    And 500 "Silver" is delivered to the statue
     And 20 work is done on the statue's upgrade
     When I save and reload the game with the statue's saved upgrade work removed
     Then the statue has the "silver" upgrade pending
-    And the statue still needs 300 "Silver"
+    And the statue has all the materials for its upgrade delivered
+    And the statue holds 500 "Silver"
     And the statue has no upgrade work done
+    And the statue is at the "built" stage
 
   @us6 @c3 @master-save
   Scenario: US6-10 - while an upgrade waits for work the statue still rescues, and spends and gets back charges
