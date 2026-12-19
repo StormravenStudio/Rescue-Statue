@@ -55,7 +55,11 @@ Most of the other problems we hit were in our own test setup, not the mod, and a
 
 ## Where this leaves Rescue Statue
 
-Everything works and is tested. One thing isn't done yet: **the art**. The statue currently uses simple stand-in pictures, not the tree you described on December 18. We're deciding whether to draw the new look before you playtest or after.
+Everything works and is tested.
+
+**The art is done (added later on December 19).** The statue now has its final look, the tree you described on December 18: exposed roots, bare branches with leaves near the tips, a ring around the tree and braided knotwork up the trunk. It's a plain brown tree at first, the trunk, roots and branches turn silver with the silver upgrade, the knotwork turns gold with the gold upgrade, and the leaves turn green with the jade upgrade. The pictures were made with an AI image generator and then sized and cleaned up for the game. The game still loads with no errors or warnings. The statue's buttons still use simple stand-in icons.
+
+A test version is ready for you to try: see the playtest instructions.
 
 Things the automated tests can't check, which we'll ask you to look at in the playtest:
 
