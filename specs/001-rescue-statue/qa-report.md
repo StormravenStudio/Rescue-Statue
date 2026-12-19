@@ -210,6 +210,68 @@ Owner decision (2026-12-18 21:11, refines the 20:40 "no hand-made fixture" note)
 11. **M11** Mod list Harmony + Core + Rescue Statue (no Ideology). Start a colony, spawn a statue in dev mode. It has no "Rescue slaves" button but does have "Rescue animals". Down a colonist and a colony animal far away at 5% health: in auto mode both are moved next to the statue and 2 charges are spent.
 12. **M12** Same mod list: after the game starts and after a colony loads, the dev console shows no errors, and no warnings mentioning Rescue Statue (other warnings: note them, don't fail).
 
+### C3 manual checks (upgrade work, 2026-12-19)
+
+13. **M13** Click Upgrade on a statue and have the silver delivered. The statue still looks like the plain brown tree and still has 2 charges. Select it: the info says something like "Silver upgrade: 0% of the work done" and no longer says what it still needs.
+14. **M14** Wait (or speed up) while a colonist with Construction switched on walks to the statue and works on it. A progress bar shows over them, the "% of the work done" line in the statue's info climbs, and when it reaches 100% the statue changes to the silver look, gets a charge, and the silver is used up.
+15. **M15** Compare two builders, one with a high Construction skill and one with a low one, on the same upgrade (use a gold upgrade, 300 work). The skilled one finishes visibly faster, and they gain Construction experience while working (the skill bar moves).
+16. **M16** Turn Construction off for every colonist (work tab). Deliver all the materials. Nobody does the work. Switch Construction back on for one colonist: they go and do it. A colonist who can't do Construction at all (disabled by backstory) never takes the job.
+17. **M17** While a colonist is working, draft them, then undraft them. The "% of the work done" does not drop, and they carry on from where it was. Do the same with save and load, and by packing up the statue (minify) and installing it again.
+18. **M18** With some work done, press "Cancel upgrade". The materials appear next to the statue, and ordering the same upgrade again starts at 0% work.
+19. **M19** While an upgrade waits for work, let a colonist go down far away at very low health. The statue still moves them next to it, and a charge still comes back after its cooldown.
+20. **M20** Turn on dev mode: a "DEV: finish upgrade work" button shows on the statue while an upgrade waits for work, and pressing it installs the upgrade. Turn dev mode off: the button is gone.
+21. **M21** The work line and progress bar read fine in the inspect pane at 1.7 UI scale (no cut-off text), and gold shows "300" and jade "450" where the game shows the work amount (if it is shown anywhere other than the inspect line).
+
+## C3 (2026-12-19): coverage, new steps and decisions
+
+Tests: `@c3` scenarios in `rescue-statue.feature` (filter `-Filter c3`), three `@c3` scenarios in `rescue-statue-defs.feature`, `loads-cleanly.feature` (JobDef `RescueStatue_DoUpgradeWork`, text key `RescueStatue_Inspect_UpgradeWork`).
+
+| Spec | Test |
+|---|---|
+| US6-2, 3, 4, 6, 7 (changed) | the existing scenarios, now with "the rest of the upgrade work is done" before the stage check; the real hauling scenario also does the work |
+| US6-8 delivery alone | "US6-8 - silver / gold / jade: delivering all the materials alone does not install" |
+| US6-8 work below / at the amount | "US6-8 - silver ... in pieces", "gold: 299 / 300", "jade: 449 / 450", "work beyond the amount" |
+| US6-8 colonist does it, Construction on | real-ticks "a colonist with Construction on goes to the statue and does the work" (skill 10, XP checked) |
+| US6-8 Construction off, materials missing | real-ticks "Construction switched off", "not all the materials delivered"; work giver steps |
+| US6-9 interrupt, save/load, minify | "kept when interrupted" (real ticks), "kept through saving and loading" (silver and gold), "packed up and reinstalled" |
+| US6-9 cancel | "cancelling drops the materials ... loses the work" |
+| US6-10 | "still rescues, and spends and gets back charges", "waits for materials", "manual mode", real-ticks "all materials and some work" |
+| FR-028 amounts, FR-025 | defs scenarios (9000/18000/27000 raw = 150/300/450, +150 per level); save/load, minify; old save without saved work |
+| FR-028 speed, XP, progress bar | speed and bar manual (M15, M14); XP checked in the real-ticks scenario |
+| Dev gizmo | two scenarios (dev on, dev off), plus M20 |
+
+Decisions and assumptions (to confirm): (a) JobDef and WorkGiverDef are both named `RescueStatue_DoUpgradeWork`; (b) the Keyed key for the inspect line is `RescueStatue_Inspect_UpgradeWork` and reads "<Silver|Gold|Jade> upgrade: N% of the work done" (T059's example); (c) installing resets the work and leftover work is not carried to the next upgrade (T059 says installing resets it; the spec is silent); (d) while the materials are incomplete the inspect line shows "still needs", and only after that the work line.
+
+**New custom steps** (all inside `OnMain`; work numbers in steps are displayed units, the step multiplies by 60 for raw):
+
+*Existing step to change:* `the statue has been upgraded to {string}` (UpgradeSteps.cs): after delivering a stage's cost, also call `DoUpgradeWork(UpgradeWorkLeft)`, then require the stage was reached. `Deliver` stays as is (it must no longer install by itself).
+
+*Defs, no save:*
+- `stage {string} of the rescue statue needs {int} raw work to install, shown in the game as {int}`: `stages[i].upgradeWork == raw` and `raw / 60f` equals the shown number (within 0.01). Stage "built" or an unknown name is a setup error.
+- `each upgrade of the rescue statue needs {int} more displayed work than the one before`: `upgradeWork / 60` of stage 1 equals N, and each later stage is N more than the previous.
+- `the rescue statue's upgrade work giver is for Construction work and needs Manipulation`: find the WorkGiverDef whose `giverClass` is `WorkGiver_DoRescueStatueUpgradeWork` (none is a setup error); `workType == Construction`; `requiredCapacities` contains Manipulation. (`def "RescueStatue_DoUpgradeWork" exists` is the stock step; it must find the JobDef.)
+
+*Statue state (main thread):*
+- `the rest of the upgrade work is done`: needs a pending upgrade with all materials delivered (else setup error); calls `DoUpgradeWork(UpgradeWorkLeft)`.
+- `{int} work is done on the statue's upgrade`: same requirement; `DoUpgradeWork(n * 60f)`.
+- `the statue's upgrade work done is {int} of {int}`: needs a pending upgrade; total = `stages[PendingStage].upgradeWork / 60`; done = total - `UpgradeWorkLeft / 60`; both equal the numbers (within 0.01).
+- `the statue has no upgrade work done`: the saved `upgradeWorkDone == 0` (expose a read-only `UpgradeWorkDone`); works with or without a pending upgrade.
+- `I note the statue's upgrade work done` and `the statue's upgrade work done is unchanged`: store and compare `UpgradeWorkDone`. `the statue's upgrade work done is at least {int} work`: `UpgradeWorkDone >= n * 60 - 0.01` (so "at least 61" means more than 60 done).
+- `the statue has all the materials for its upgrade delivered` / `the statue does not have all the materials for its upgrade delivered`: `MaterialsDelivered` (pending upgrade required).
+- `the statue holds {int} {string}`: total stack count of that def in `GetDirectlyHeldThings()`; `the statue holds no delivered materials`: that container is empty.
+- `I save and reload the game with the statue's saved upgrade work removed`: like the threshold one: save, delete the `upgradeWorkDone` node of the statue from the file, load, re-find the statue.
+- `dev mode is switched on` / `dev mode is switched off`: set `Prefs.DevMode`; restore the old value when the scenario ends. `the statue shows the dev button {string}` / `the statue does not show the dev button {string}`: `GetGizmos()` has a `Command` whose label contains the text, ignoring case ("finish upgrade work"). `I press the statue's dev button {string}`: runs that Command's action.
+- The existing `the statue's info shows {string}` is used with "Silver upgrade: 0% of the work done" and "... 40% ..." (T059's wording). If the Keyed text differs, tell QA to change the scenarios, or use the same text.
+
+*Colonists:*
+- `{string} is set to do only the work {string}`: the second text is a comma-separated list of WorkTypeDef names ("Hauling, Construction"); those get priority 1, every other work type 0. A listed type the pawn can never do (backstory) is a setup error; the "new colonist" helper should therefore create pawns that can do Construction, Hauling and Cleaning.
+- `the Construction skill of {string} is set to {int}`: level N, XP 0, no passion.
+- `I note the Construction experience of {string}` / `the Construction experience of {string} has grown`: level and XP since last level; grown means a higher level, or the same level and more XP.
+- `{string} is working on the statue's upgrade` / `{string} is not working on the statue's upgrade`: the pawn's current job def is `RescueStatue_DoUpgradeWork` with the statue as target.
+- `I let the game run until {string} is working on the statue's upgrade, at most {int} ticks`: like `RunUntilStage` (chunks of 60 `DoSingleTick`, polling in between, TimeoutSeconds 300); fails if not reached.
+- `the upgrade work giver has a job for {string} at the statue` / `... has no job for {string} at the statue`: ask `WorkGiver_DoRescueStatueUpgradeWork` (`HasJobOnThing` / `JobOnThing`, not forced) for that pawn and the statue; a job means one with the upgrade work JobDef. It does not look at work priorities.
+- `the current job of {string} is interrupted`: `pawn.jobs.EndCurrentJob(JobCondition.InterruptForced)`.
+
 ## Health in tests (owner decision 2026-12-18 23:13)
 
 The test helper can't push a pawn below about 8.3% health (all limbs gone, vital parts untouchable), so exact targets of 8, 7, 6, 5 or 4% failed in setup. The rule is unchanged ("10% or less is rescued, above is not"); only how the tests ask for health changed.

@@ -48,6 +48,11 @@ The customer reviewed the plain-language list of what the mod will do and confir
 - Q: The customer asked (playtest, 2026-12-19 13:13 and 13:15) for auto mode to step in below 25% instead of 10%, "so injured pawns are able to get out of combat with time to spare". The owner suggested making it adjustable, and she asked for it as a button on the statue like one she knows from another mod (a gauge button that opens a small window with the value, a slider, and Cancel / OK). How does it work? → A: FR-027. In auto mode the statue has a gauge button, "Auto rescue below: N%". It opens a window with a slider from 5% to 50% and Cancel / OK. It starts at 25%, and each statue keeps its own value (she confirmed these defaults at 13:27). The owner approved it on 2026-12-19 13:32 ("change C2 now"). The "at or below" rule, the bleed-out rule (under 2 in-game hours), the lowest-health-first order and everything else in auto mode stay as they were. Every acceptance scenario that said "10% health or less" now says "at or below the auto threshold (25% by default)". The earlier answers above (scenario review, Owner decision 23:13) are kept as history: their 10% line is now the threshold. Tests: the "exactly at the line" and "just above the line" checks move from 10% to the 25% default, and new scenarios cover the button, a changed value (lower and higher), clamping to 5-50%, and keeping the value through save/load and packing up. Statues from a save made before the change start at 25%.
 - Q: Is the button shown in manual mode? → A: No (our call, like the Rescue button that only shows in manual mode). The threshold only matters in auto mode, so the button appears only there. The value is kept while in manual mode.
 
+### Change request C3 2026-12-19 (second playtest build)
+
+- Q: The customer asked (playtest, 2026-12-19 13:33) for upgrades to take work instead of being installed the moment the materials arrive: "base to level 1 (silver), 150 work … level 1 to level 2 (gold) 300 work … Goes up by 150 work every upgrade level." How does it work? → A: FR-028. Once all of an upgrade's materials have been delivered, a colonist doing **Construction** work goes to the statue and does the upgrade work: 150 for silver, 300 for gold, 450 for jade. When the work is done the upgrade is installed exactly as before (FR-023). The statue keeps rescuing and recharging while it waits for and gets the work. The customer confirmed both defaults (Construction, and the statue keeps working) at 13:35; the owner approved it at 13:35 ("change C3 now").
+- Q: What does "150 work" mean in game terms? → A: Our call. It is the number the game shows as "work" for building things (the game's displayed work amount, which is the raw amount divided by 60). So the def holds 9,000 / 18,000 / 27,000, like vanilla's `WorkToBuild`, and the game shows 150 / 300 / 450. A raw 150 would take a colonist about 2 seconds, which would still feel instant. Work goes at the same speed as finishing a vanilla construction (the colonist's Construction Speed), so a colonist at speed 100% needs roughly 2, 4 and 6 in-game hours. The colonist gains Construction experience as when building.
+- Q: Smaller decisions → A: Our calls, none changes what she approved. Any colonist with Construction switched on can do it (no minimum skill, as with most buildings). The work can't start until every material is delivered. Work done so far is kept if the colonist is interrupted, when the game is saved and loaded, and when the statue is packed up and reinstalled. Cancelling the upgrade drops the delivered materials next to the statue (as before) and the work done is lost. The materials are used up only when the work is finished. While the work is pending, the statue's info shows how far along it is. Dev mode gets a "finish upgrade work" button so testers can skip it.
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Saving a downed colonist automatically (Priority: P1)
@@ -152,7 +157,7 @@ The statue has a small number of charges that come back slowly, one at a time. T
 
 ### User Story 6 - Upgrading the statue (Priority: P2)
 
-The player can upgrade the statue three times, in order: silver, then gold, then jade. Choosing an upgrade asks colonists to haul the materials to the statue; when they've all been delivered, the upgrade is installed. Each upgrade adds a charge, shortens the cooldown by half a day and makes the tree fancier.
+The player can upgrade the statue three times, in order: silver, then gold, then jade. Choosing an upgrade asks colonists to haul the materials to the statue; when they've all been delivered, a colonist does the upgrade work (150, 300, then 450; change request C3) and the upgrade is installed. Each upgrade adds a charge, shortens the cooldown by half a day and makes the tree fancier.
 
 **Why this priority**: The prestige side of the mod. The statue is fully useful without upgrades.
 
@@ -161,12 +166,15 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 **Acceptance Scenarios**:
 
 1. **Given** an un-upgraded statue, **When** the player selects it, **Then** only the silver upgrade (500 silver) is offered; gold and jade are not available yet.
-2. **Given** the player has ordered the silver upgrade, **When** colonists haul all 500 silver to the statue, **Then** the upgrade is installed: maximum charges become 3, the cooldown becomes 2½ days, and the statue looks like a plain silver tree.
-3. **Given** the silver upgrade is installed, **When** the player orders the gold upgrade (200 gold) and it is delivered, **Then** maximum charges become 4, the cooldown 2 days, and the look silver with gold lines.
-4. **Given** the gold upgrade is installed, **When** the player orders the jade upgrade (200 jade) and it is delivered, **Then** maximum charges become 5, the cooldown 1½ days, and the look silver with gold lines and green swirls. No further upgrade is offered.
+2. **Given** the player has ordered the silver upgrade, **When** colonists haul all 500 silver to the statue and a colonist does the upgrade work (scenario 8), **Then** the upgrade is installed: maximum charges become 3, the cooldown becomes 2½ days, and the statue looks like a plain silver tree.
+3. **Given** the silver upgrade is installed, **When** the player orders the gold upgrade (200 gold) and it is delivered and worked, **Then** maximum charges become 4, the cooldown 2 days, and the look silver with gold lines.
+4. **Given** the gold upgrade is installed, **When** the player orders the jade upgrade (200 jade) and it is delivered and worked, **Then** maximum charges become 5, the cooldown 1½ days, and the look silver with gold lines and green swirls. No further upgrade is offered.
 5. **Given** an upgrade is ordered but not all materials are delivered, **When** the player looks at the statue, **Then** it shows what is still needed, and the player can cancel the upgrade; materials already delivered are dropped next to the statue.
 6. **Given** an upgrade has just been installed, **When** the player checks the charges, **Then** the statue has gained one extra charge right away (as well as the higher maximum).
 7. **Given** the statue is in the middle of a recharge, **When** an upgrade with a shorter cooldown is installed, **Then** the time already passed is kept and counts towards the new, shorter cooldown.
+8. *(C3)* **Given** all the materials for an upgrade have been delivered, **When** no colonist has done the upgrade work yet, **Then** the upgrade is not installed (stage, charges and look are unchanged), the statue's info shows the work still to do, and a colonist with Construction switched on goes to the statue and does it. **When** the work is finished (150 for silver, 300 for gold, 450 for jade), **Then** the upgrade is installed as in scenarios 2-4 and 6-7.
+9. *(C3)* **Given** an upgrade's work is partly done, **When** the colonist is interrupted, the game is saved and loaded, or the statue is packed up and reinstalled, **Then** the work done so far is kept; **When** the player cancels the upgrade instead, **Then** the materials are dropped next to the statue and the work done is lost.
+10. *(C3)* **Given** an upgrade is waiting for materials or work, **When** a colonist goes down far away, **Then** the statue rescues and recharges as normal.
 
 ---
 
@@ -238,13 +246,14 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 **Upgrades and looks**
 
 - **FR-021**: The statue MUST offer three upgrades, only in order: silver (500 silver), gold (200 gold), jade (200 jade).
-- **FR-022**: Ordering an upgrade MUST have colonists haul its materials to the statue; the upgrade MUST be installed only when all of them have been delivered. The player MUST be able to see what is still needed and to cancel; cancelling drops delivered materials next to the statue.
+- **FR-022**: Ordering an upgrade MUST have colonists haul its materials to the statue; the upgrade MUST be installed only when all of them have been delivered and its upgrade work is done (FR-028, C3). The player MUST be able to see what is still needed and to cancel; cancelling drops delivered materials next to the statue.
+- **FR-028** *(C3, 2026-12-19)*: Once every material of the pending upgrade is delivered, the upgrade MUST NOT be installed until a colonist doing Construction work has done its upgrade work: 150 for silver, 300 for gold, 450 for jade, in the game's displayed work units (9,000 / 18,000 / 27,000 raw, in the def's XML). Work MUST go at the colonist's Construction Speed, as finishing a vanilla construction does, and give Construction experience. Work done MUST be kept through interruptions, saving and loading, and packing up; cancelling drops the materials and loses the work. The materials MUST be used up only when the work is finished. The statue's info MUST show the work progress while it is pending, and the statue MUST keep rescuing and recharging meanwhile. *(Changes FR-022, which installed the upgrade on delivery.)*
 - **FR-023**: Installing an upgrade MUST raise the maximum by one, add one charge right away, and switch to the shorter cooldown while keeping recharge time already passed.
 - **FR-024**: The statue MUST show a different look per stage: plain brown tree (built), plain silver tree (silver), silver with gold lines (gold), silver with gold lines and green swirls (jade).
 
 **Saving and loading**
 
-- **FR-025**: Charges, recharge progress, upgrade level, upgrade in progress (and materials delivered so far), mode, toggles and the auto threshold (FR-027) MUST survive saving and loading, and minifying and reinstalling the statue.
+- **FR-025**: Charges, recharge progress, upgrade level, upgrade in progress (and materials delivered and upgrade work done so far, FR-028), mode, toggles and the auto threshold (FR-027) MUST survive saving and loading, and minifying and reinstalling the statue.
 - **FR-026**: The mod MUST load with no errors or warnings in the dev console, with and without Ideology, and MUST work when added to an existing save.
 
 ### Key Entities

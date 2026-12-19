@@ -35,6 +35,9 @@ namespace RescueStatue
         private bool rescueAnimals = true;
         private int pendingStage = -1;
 
+        /// <summary>Raw upgrade work done on the pending upgrade (kept through saves and packing up).</summary>
+        private float upgradeWorkDone;
+
         /// <summary>This statue's auto threshold (0..1). Negative means unset (an old save): the def default.</summary>
         private float autoThreshold = -1f;
         private ThingOwner<Thing> innerContainer;
@@ -327,6 +330,16 @@ namespace RescueStatue
 
             if (Prefs.DevMode)
             {
+                if (pendingStage != -1 && MaterialsDelivered)
+                {
+                    yield return new Command_Action
+                    {
+                        defaultLabel = "DEV: finish upgrade work",
+                        defaultDesc = "DEV: Does all the work left on the upgrade, so it is installed now.",
+                        action = () => DoUpgradeWork(UpgradeWorkLeft),
+                    };
+                }
+
                 yield return new Command_Action
                 {
                     defaultLabel = "DEV: Refill / empty charges",
@@ -359,7 +372,15 @@ namespace RescueStatue
                 : "RescueStatue_Inspect_Cooldown".Translate(CooldownTicks.ToStringTicksToPeriod()).ToString());
             lines.Add("RescueStatue_Inspect_Mode".Translate(ModeLabel(mode)).ToString());
             RescueStatueStage pending = PendingStageDef;
-            if (pending != null)
+            if (pending != null && MaterialsDelivered)
+            {
+                // Work line: the name is capitalised by hand for the same reason as below.
+                int percent = Mathf.Clamp(Mathf.FloorToInt(100f * upgradeWorkDone / System.Math.Max(1f, pending.upgradeWork)), 0, 100);
+                lines.Add("RescueStatue_Inspect_UpgradeWork".Translate().ToString()
+                    .Replace("{0}", pending.labelKey.Translate().ToString().CapitalizeFirst())
+                    .Replace("{1}", percent.ToString()));
+            }
+            else if (pending != null)
             {
                 // Filled in by hand: the formatted Translate(args) overload capitalises the first letter
                 // after a colon, which would turn the contract's "still needs" into "Still needs".
@@ -465,6 +486,58 @@ namespace RescueStatue
 
             DropDeliveredMaterials();
             pendingStage = -1;
+            upgradeWorkDone = 0f;
+        }
+
+        /// <summary>Raw work done on the pending upgrade (0 if none is pending).</summary>
+        public float UpgradeWorkDone => upgradeWorkDone;
+
+        /// <summary>True when an upgrade is pending and every cost line is fully delivered.</summary>
+        public bool MaterialsDelivered
+        {
+            get
+            {
+                RescueStatueStage pending = PendingStageDef;
+                if (pending?.upgradeCost == null)
+                {
+                    return false;
+                }
+
+                foreach (ThingDefCountClass cost in pending.upgradeCost)
+                {
+                    if (StillNeeded(cost.thingDef) > 0)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        /// <summary>Raw work still to do on the pending upgrade (0 if none is pending).</summary>
+        public float UpgradeWorkLeft
+        {
+            get
+            {
+                RescueStatueStage pending = PendingStageDef;
+                return pending == null ? 0f : Mathf.Max(0f, pending.upgradeWork - upgradeWorkDone);
+            }
+        }
+
+        /// <summary>
+        /// Adds raw upgrade work. Counts only once every material is delivered; installs the upgrade
+        /// when the work is done.
+        /// </summary>
+        public void DoUpgradeWork(float amount)
+        {
+            if (amount <= 0f || PendingStageDef == null || !MaterialsDelivered)
+            {
+                return;
+            }
+
+            upgradeWorkDone += amount;
+            TryInstallUpgrade();
         }
 
         /// <summary>The stage table row of the pending upgrade, or null if none is pending.</summary>
@@ -578,12 +651,9 @@ namespace RescueStatue
                 return false;
             }
 
-            foreach (ThingDefCountClass cost in pending.upgradeCost)
+            if (!MaterialsDelivered || upgradeWorkDone < pending.upgradeWork)
             {
-                if (StillNeeded(cost.thingDef) > 0)
-                {
-                    return false;
-                }
+                return false;
             }
 
             // Use up exactly the cost; anything extra goes next to the statue.
@@ -621,6 +691,7 @@ namespace RescueStatue
             DropDeliveredMaterials();
             stage = pendingStage;
             pendingStage = -1;
+            upgradeWorkDone = 0f;
             charges = Mathf.Min(charges + 1, MaxCharges);
             if (charges >= MaxCharges)
             {
@@ -757,6 +828,7 @@ namespace RescueStatue
                 rescueSlaves = true;
                 rescueAnimals = true;
                 pendingStage = -1;
+                upgradeWorkDone = 0f;
                 autoThreshold = -1f;
                 initialized = true;
             }
@@ -795,6 +867,7 @@ namespace RescueStatue
             Scribe_Values.Look(ref rescueAnimals, "rescueAnimals", true);
             Scribe_Values.Look(ref pendingStage, "pendingStage", -1);
             Scribe_Values.Look(ref autoThreshold, "autoThreshold", -1f);
+            Scribe_Values.Look(ref upgradeWorkDone, "upgradeWorkDone", 0f);
             Scribe_Deep.Look(ref innerContainer, "innerContainer", this);
             Scribe_Values.Look(ref initialized, "initialized", false);
 
@@ -841,6 +914,11 @@ namespace RescueStatue
             {
                 // Delivered materials, if any, are dropped on the next spawn.
                 pendingStage = -1;
+            }
+
+            if (pendingStage == -1 || upgradeWorkDone < 0f)
+            {
+                upgradeWorkDone = 0f;
             }
         }
 

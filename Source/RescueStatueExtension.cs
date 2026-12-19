@@ -93,6 +93,11 @@ namespace RescueStatue
 
                 if (i > 0)
                 {
+                    if (stage.upgradeWork <= 0f)
+                    {
+                        yield return $"RescueStatueExtension stage {i}: upgradeWork must be more than 0.";
+                    }
+
                     if (stage.upgradeCost == null || stage.upgradeCost.Count == 0)
                     {
                         yield return $"RescueStatueExtension stage {i}: upgradeCost must not be empty.";
@@ -124,6 +129,12 @@ namespace RescueStatue
 
         /// <summary>Materials needed to upgrade to this stage. Empty for stage 0.</summary>
         public List<ThingDefCountClass> upgradeCost = new List<ThingDefCountClass>();
+
+        /// <summary>
+        /// Raw work to install this upgrade, like vanilla WorkToBuild (the game shows it divided by 60).
+        /// 0 for stage 0.
+        /// </summary>
+        public float upgradeWork;
 
         /// <summary>Texture for this stage's look.</summary>
         public string texPath;

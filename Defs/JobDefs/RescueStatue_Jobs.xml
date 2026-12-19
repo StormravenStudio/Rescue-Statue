@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+  <!-- A colonist does the upgrade work on the rescue statue (FR-028). -->
+  <JobDef>
+    <defName>RescueStatue_DoUpgradeWork</defName>
+    <driverClass>RescueStatue.JobDriver_DoRescueStatueUpgradeWork</driverClass>
+    <reportString>upgrading TargetA.</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
+
+</Defs>

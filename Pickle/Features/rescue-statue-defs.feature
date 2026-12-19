@@ -58,6 +58,25 @@ Feature: Rescue Statue - building rules and stage table (no save needed)
     And stage "jade" of the rescue statue costs 200 "Jade" to reach
 
   # ---------------------------------------------------------------------------------------------
+  # C3 (FR-028) - the work each upgrade needs: 150 / 300 / 450 as the game shows it, 9000 / 18000 /
+  # 27000 raw in the def (shown value = raw / 60). The statue's own base stage needs no work.
+  # ---------------------------------------------------------------------------------------------
+  @us6 @c3 @no-fixture
+  Scenario: FR-028 - each upgrade needs the approved work, 150, 300 and 450 as shown, 9000, 18000 and 27000 raw
+    Then stage "silver" of the rescue statue needs 9000 raw work to install, shown in the game as 150
+    And stage "gold" of the rescue statue needs 18000 raw work to install, shown in the game as 300
+    And stage "jade" of the rescue statue needs 27000 raw work to install, shown in the game as 450
+
+  @us6 @c3 @no-fixture
+  Scenario: FR-028 - the work goes up by 150 with every upgrade level
+    Then each upgrade of the rescue statue needs 150 more displayed work than the one before
+
+  @us6 @c3 @no-fixture
+  Scenario: FR-028 - the upgrade work job and its work giver exist, for Construction work
+    Then def "RescueStatue_DoUpgradeWork" exists
+    And the rescue statue's upgrade work giver is for Construction work and needs Manipulation
+
+  # ---------------------------------------------------------------------------------------------
   # User Story 6 - Upgrading the statue (FR-022): the hauling job's def
   # Moved here from loads-cleanly.feature: the def only exists once T046 is built, so this runs
   # with the US6 scenarios (T050), not with T014. Pickle's stock step, nothing to implement.

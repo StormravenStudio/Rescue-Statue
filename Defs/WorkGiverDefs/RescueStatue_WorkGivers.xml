@@ -14,5 +14,18 @@
       <li>Manipulation</li>
     </requiredCapacities>
   </WorkGiverDef>
+  <!-- Sends a builder to do the upgrade work once all the materials are delivered. -->
+  <WorkGiverDef>
+    <defName>RescueStatue_DoUpgradeWork</defName>
+    <label>upgrade the rescue statue</label>
+    <giverClass>RescueStatue.WorkGiver_DoRescueStatueUpgradeWork</giverClass>
+    <workType>Construction</workType>
+    <verb>upgrade</verb>
+    <gerund>upgrading</gerund>
+    <priorityInType>30</priorityInType>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
 
 </Defs>

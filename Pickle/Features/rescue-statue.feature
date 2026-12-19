@@ -51,6 +51,12 @@ Feature: Rescue Statue
   scenarios still hold at the default. Scenarios tagged @c2 are the C2 additions and changes;
   filter with -Filter c2.
 
+  Change request C3 (2026-12-19): an upgrade is installed only when its materials are delivered AND
+  its upgrade work is done (silver 150, gold 300, jade 450 in the game's displayed work units; raw
+  9000 / 18000 / 27000). Scenarios tagged @c3 are the C3 additions and changes (the upgrade
+  scenarios that used to install on delivery now also finish the work); filter with -Filter c3.
+  Work numbers in the steps are displayed units; the steps multiply by 60 for the statue's raw work.
+
   How time works:
   - "the statue runs its auto check" calls the check that TickRare runs, once, right now.
   - "the statue is ticked for N ticks" calls only the statue's TickRare N/250 times (pawns don't
@@ -692,44 +698,54 @@ Feature: Rescue Statue
     Given the statue has been upgraded to "jade"
     Then the statue does not show the "Upgrade" button
 
-  @us6 @master-save
+  # C3 (2026-12-19): an upgrade installs when its materials are delivered AND its work is done.
+  # "the rest of the upgrade work is done" finishes the pending upgrade's work in one go (the
+  # statue's DoUpgradeWork(UpgradeWorkLeft)); the scenarios under "C3" below do it in pieces and by colonists.
+  @us6 @c3 @master-save
   Scenario: US6-2 - the silver upgrade: 3 charges, 2.5-day cooldown, silver tree
     When I press the statue's "Upgrade" button
     Then the statue has the "silver" upgrade pending
     When 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue is at the "silver" stage
     And the statue has no upgrade pending
     And the statue has 3 of 3 charges
     And the statue's cooldown is 150000 ticks
     And the statue is drawn with the "RescueStatue_Silver" texture
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-3 - the gold upgrade: 4 charges, 2-day cooldown, silver with gold lines
     Given the statue has been upgraded to "silver"
     When I press the statue's "Upgrade" button
     And 200 "Gold" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue is at the "gold" stage
     And the statue has 4 of 4 charges
     And the statue's cooldown is 120000 ticks
     And the statue is drawn with the "RescueStatue_Gold" texture
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-4 - the jade upgrade: 5 charges, 1.5-day cooldown, green swirls, nothing more offered
     Given the statue has been upgraded to "gold"
     When I press the statue's "Upgrade" button
     And 200 "Jade" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue is at the "jade" stage
     And the statue has 5 of 5 charges
     And the statue's cooldown is 90000 ticks
     And the statue is drawn with the "RescueStatue_Jade" texture
     And the statue does not show the "Upgrade" button
 
-  @us6 @slow @timeout:900 @master-save
-  Scenario: US6-2 - colonists haul the silver to the statue by themselves and the upgrade installs
+  # C3: Hal hauls the silver and then does the work, by himself. Construction skill 10 so the 150 work
+  # (9000 raw) takes roughly 9000 ticks or less; the limit leaves room for the walk and the haul.
+  @us6 @c3 @slow @timeout:900 @master-save
+  Scenario: US6-2 - colonists haul the silver to the statue and do the work by themselves and the upgrade installs
     Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Hauling, Construction"
+    And the Construction skill of "Hal" is set to 10
     And 500 "Silver" lie on the ground at (95, 108)
     When I press the statue's "Upgrade" button
-    And I let the game run until the statue reaches the "silver" stage, at most 30000 ticks
+    And I let the game run until the statue reaches the "silver" stage, at most 40000 ticks
     Then the statue is at the "silver" stage
     And the statue has 3 of 3 charges
 
@@ -746,19 +762,21 @@ Feature: Rescue Statue
     And the statue is at the "built" stage
     And 200 "Silver" lie on the ground near the statue's spot
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-6 - an upgrade adds one charge right away as well as raising the maximum
     Given the statue's charges are set to 1
     When I press the statue's "Upgrade" button
     And 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue has 2 of 3 charges
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-7 - recharge time already passed counts towards the shorter cooldown
     Given the statue's charges are set to 0
     And the statue is ticked for 100000 ticks
     When I press the statue's "Upgrade" button
     And 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue has 1 of 3 charges
     And the statue's recharge progress is 100000 ticks
     When the statue is ticked for 49750 ticks
@@ -766,15 +784,362 @@ Feature: Rescue Statue
     When the statue is ticked for 250 ticks
     Then the statue has 2 of 3 charges
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-7 - progress already past the new cooldown turns into a charge at the next tick
     Given the statue's charges are set to 1
     And the statue is ticked for 160000 ticks
     When I press the statue's "Upgrade" button
     And 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue has 2 of 3 charges
     When the statue is ticked for 250 ticks
     Then the statue has 3 of 3 charges
+
+  # =============================================================================================
+  # User Story 6, change request C3 - upgrades need work (US6-8, US6-9, US6-10, FR-028)
+  # Work is counted in the game's displayed units (150 silver, 300 gold, 450 jade); the steps turn it into
+  # the raw numbers (x60) the statue holds. Filter: -Filter "@c3"
+  # =============================================================================================
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - silver: delivering all the materials alone does not install the upgrade
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue has all the materials for its upgrade delivered
+    And the statue still needs 0 "Silver"
+    And the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue has 2 of 2 charges
+    And the statue's cooldown is 180000 ticks
+    And the statue is drawn with the "RescueStatue_Brown" texture
+    And the statue's upgrade work done is 0 of 150
+    And the statue holds 500 "Silver"
+    And the statue's info shows "Silver upgrade: 0% of the work done"
+    And the statue's info does not show "still needs"
+    When the statue is ticked for 2500 ticks
+    Then the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - gold: delivering all the materials alone does not install the upgrade
+    Given the statue has been upgraded to "silver"
+    When I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    Then the statue is at the "silver" stage
+    And the statue has the "gold" upgrade pending
+    And the statue has 3 of 3 charges
+    And the statue's cooldown is 150000 ticks
+    And the statue is drawn with the "RescueStatue_Silver" texture
+    And the statue's upgrade work done is 0 of 300
+    And the statue's info shows "Gold upgrade: 0% of the work done"
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - jade: delivering all the materials alone does not install the upgrade
+    Given the statue has been upgraded to "gold"
+    When I press the statue's "Upgrade" button
+    And 200 "Jade" is delivered to the statue
+    Then the statue is at the "gold" stage
+    And the statue has the "jade" upgrade pending
+    And the statue has 4 of 4 charges
+    And the statue's cooldown is 120000 ticks
+    And the statue is drawn with the "RescueStatue_Gold" texture
+    And the statue's upgrade work done is 0 of 450
+    And the statue's info shows "Jade upgrade: 0% of the work done"
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - silver: work below 150 does not install it, reaching 150 does, in pieces
+    Given the statue's charges are set to 1
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    When 60 work is done on the statue's upgrade
+    Then the statue's upgrade work done is 60 of 150
+    And the statue's info shows "Silver upgrade: 40% of the work done"
+    And the statue is at the "built" stage
+    When 89 work is done on the statue's upgrade
+    Then the statue's upgrade work done is 149 of 150
+    And the statue is at the "built" stage
+    And the statue has 1 of 2 charges
+    And the statue holds 500 "Silver"
+    When the statue is ticked for 500 ticks
+    Then the statue is at the "built" stage
+    When 1 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+    And the statue has no upgrade pending
+    And the statue has 2 of 3 charges
+    And the statue's cooldown is 150000 ticks
+    And the statue is drawn with the "RescueStatue_Silver" texture
+    And the statue holds no delivered materials
+    And the statue has no upgrade work done
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - gold: 299 work does not install it, 300 does
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    When 299 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+    And the statue's upgrade work done is 299 of 300
+    When 1 work is done on the statue's upgrade
+    Then the statue is at the "gold" stage
+    And the statue has 4 of 4 charges
+    And the statue's cooldown is 120000 ticks
+    And the statue is drawn with the "RescueStatue_Gold" texture
+    And the statue holds no delivered materials
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - jade: 449 work does not install it, 450 does
+    Given the statue has been upgraded to "gold"
+    And I press the statue's "Upgrade" button
+    And 200 "Jade" is delivered to the statue
+    When 449 work is done on the statue's upgrade
+    Then the statue is at the "gold" stage
+    And the statue's upgrade work done is 449 of 450
+    When 1 work is done on the statue's upgrade
+    Then the statue is at the "jade" stage
+    And the statue has 5 of 5 charges
+    And the statue's cooldown is 90000 ticks
+    And the statue is drawn with the "RescueStatue_Jade" texture
+    And the statue does not show the "Upgrade" button
+    And the statue holds no delivered materials
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - work done beyond the amount in one go installs the upgrade once, and the leftover is not carried to the next one
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    When 1000 work is done on the statue's upgrade
+    Then the statue is at the "gold" stage
+    And the statue has 4 of 4 charges
+    And the statue has no upgrade pending
+    And the statue has no upgrade work done
+    When I press the statue's "Upgrade" button
+    And 200 "Jade" is delivered to the statue
+    Then the statue is at the "gold" stage
+    And the statue's upgrade work done is 0 of 450
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - the statue knows when all the materials are in
+    When I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    Then the statue does not have all the materials for its upgrade delivered
+    When 300 "Silver" is delivered to the statue
+    Then the statue has all the materials for its upgrade delivered
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - no work job is given before all the materials are delivered, one is given as soon as they are
+    Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    And I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    Then the upgrade work giver has no job for "Hal" at the statue
+    When 300 "Silver" is delivered to the statue
+    Then the upgrade work giver has a job for "Hal" at the statue
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - no work job when there is no upgrade pending
+    Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    Then the upgrade work giver has no job for "Hal" at the statue
+    Given the statue has been upgraded to "silver"
+    Then the upgrade work giver has no job for "Hal" at the statue
+
+  @us6 @c3 @real-ticks @slow @timeout:900 @master-save
+  Scenario: US6-8 - a colonist with Construction on goes to the statue and does the work, and gains Construction experience
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    And the Construction skill of "Hal" is set to 10
+    And I note the Construction experience of "Hal"
+    When I let the game run until "Hal" is working on the statue's upgrade, at most 2000 ticks
+    And the game runs for 600 ticks
+    Then the statue's upgrade work done is at least 1 work
+    And the statue is at the "built" stage
+    When I let the game run until the statue reaches the "silver" stage, at most 40000 ticks
+    Then the statue is at the "silver" stage
+    And the statue has 3 of 3 charges
+    And the statue holds no delivered materials
+    And the Construction experience of "Hal" has grown
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-8 - a colonist with Construction switched off does not do the upgrade work
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Hauling, Cleaning"
+    When the game runs for 1500 ticks
+    Then "Hal" is not working on the statue's upgrade
+    And the statue's upgrade work done is 0 of 150
+    And the statue is at the "built" stage
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-8 - nobody works on an upgrade whose materials are not all delivered, even with Construction on
+    Given I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    And a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    When the game runs for 1500 ticks
+    Then "Hal" is not working on the statue's upgrade
+    And the statue's upgrade work done is 0 of 150
+    And the statue still needs 300 "Silver"
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-9 - the work done so far is kept when the colonist is interrupted
+    Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    And the Construction skill of "Hal" is set to 10
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When I let the game run until "Hal" is working on the statue's upgrade, at most 2000 ticks
+    And the game runs for 300 ticks
+    Then the statue's upgrade work done is at least 61 work
+    When I note the statue's upgrade work done
+    And the current job of "Hal" is interrupted
+    Then the statue's upgrade work done is unchanged
+    And the statue is at the "built" stage
+    And the statue holds 500 "Silver"
+    When the rest of the upgrade work is done
+    Then the statue is at the "silver" stage
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - the work done so far is kept through saving and loading
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When I save and reload the game
+    Then the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue's upgrade work done is 60 of 150
+    And the statue has all the materials for its upgrade delivered
+    And the statue holds 500 "Silver"
+    And the statue's info shows "Silver upgrade: 40% of the work done"
+    And the master test save "rescue-statue-base" was not changed
+    When 90 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+    And the statue has 3 of 3 charges
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - the gold upgrade's partly done work is kept through saving and loading
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    And 120 work is done on the statue's upgrade
+    When I save and reload the game
+    Then the statue is at the "silver" stage
+    And the statue's upgrade work done is 120 of 300
+    And the statue's info shows "Gold upgrade: 40% of the work done"
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - the work done so far is kept when the statue is packed up and reinstalled
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When the statue is packed up
+    And the packed-up statue is reinstalled at (100, 100)
+    Then the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue's upgrade work done is 60 of 150
+    And the statue holds 500 "Silver"
+    When 90 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - cancelling drops the materials next to the statue and loses the work done
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When I press the statue's "Cancel upgrade" button
+    Then the statue has no upgrade pending
+    And the statue is at the "built" stage
+    And 500 "Silver" lie on the ground near the statue's spot
+    And the statue holds no delivered materials
+    And the statue has no upgrade work done
+    And the statue has 2 of 2 charges
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue's upgrade work done is 0 of 150
+    And the statue is at the "built" stage
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - a statue from a save made before C3 (no saved work) starts at no work done
+    Given I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    And 20 work is done on the statue's upgrade
+    When I save and reload the game with the statue's saved upgrade work removed
+    Then the statue has the "silver" upgrade pending
+    And the statue still needs 300 "Silver"
+    And the statue has no upgrade work done
+
+  @us6 @c3 @master-save
+  Scenario: US6-10 - while an upgrade waits for work the statue still rescues, and spends and gets back charges
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    And the statue has the "silver" upgrade pending
+    When the statue is ticked for 180000 ticks
+    Then the statue has 2 of 2 charges
+    And the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue's upgrade work done is 0 of 150
+
+  @us6 @c3 @master-save
+  Scenario: US6-10 - while an upgrade waits for materials the statue still rescues
+    Given I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    And the statue still needs 300 "Silver"
+
+  @us6 @c3 @master-save
+  Scenario: US6-10 - a rescue in manual mode works while an upgrade has work done
+    Given the statue is switched to manual mode
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    And a downed colonist "Ana" lies 40 cells east of the statue with 60% health
+    When I use the statue's Rescue button on "Ana"
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    And the statue's upgrade work done is 60 of 150
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-10 - over real game ticks a statue holding all its materials and some work still rescues and recharges
+    # All the materials inside is what makes the building an active IThingHolder holder (the playtest 1 bug).
+    Given the colony's standing colonists are drafted
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    And the statue's charges are set to 1
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 0 of 2 charges
+    And the statue's recharge progress is between 250 and 500 ticks
+    And the statue's upgrade work done is 60 of 150
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - in dev mode the statue offers a "finish upgrade work" button that installs the upgrade
+    Given dev mode is switched on
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue shows the dev button "finish upgrade work"
+    When I press the statue's dev button "finish upgrade work"
+    Then the statue is at the "silver" stage
+    And the statue has 3 of 3 charges
+    And the statue holds no delivered materials
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - outside dev mode there is no "finish upgrade work" button
+    Given dev mode is switched off
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue does not show the dev button "finish upgrade work"
 
   # =============================================================================================
   # Edge cases

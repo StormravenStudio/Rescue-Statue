@@ -78,7 +78,23 @@ namespace RescueStatue.Steps
             switch (kind)
             {
                 case "colonist":
-                    pawn = PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
+                    // One who can do Construction, Hauling and Cleaning (a backstory can rule them out).
+                    pawn = null;
+                    for (int attempt = 0; attempt < 30 && pawn == null; attempt++)
+                    {
+                        Pawn candidate = PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
+                        if (candidate.WorkTypeIsDisabled(WorkTypeDefOf.Construction)
+                            || candidate.WorkTypeIsDisabled(WorkTypeDefOf.Hauling)
+                            || candidate.WorkTypeIsDisabled(WorkTypeDefOf.Cleaning))
+                        {
+                            Find.WorldPawns.PassToWorld(candidate, RimWorld.Planet.PawnDiscardDecideMode.Discard);
+                            continue;
+                        }
+
+                        pawn = candidate;
+                    }
+
+                    ctx.Require(pawn != null, "could not generate a colonist who can do Construction, Hauling and Cleaning");
                     break;
                 case "slave":
                     ctx.Require(ModsConfig.IdeologyActive, "a slave needs Ideology active");

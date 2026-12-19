@@ -125,6 +125,7 @@
             <upgradeCost>
               <Silver>500</Silver>
             </upgradeCost>
+            <upgradeWork>9000</upgradeWork>
             <texPath>Things/Building/RescueStatue/RescueStatue_Silver</texPath>
           </li>
           <li>
@@ -134,6 +135,7 @@
             <upgradeCost>
               <Gold>200</Gold>
             </upgradeCost>
+            <upgradeWork>18000</upgradeWork>
             <texPath>Things/Building/RescueStatue/RescueStatue_Gold</texPath>
           </li>
           <li>
@@ -143,6 +145,7 @@
             <upgradeCost>
               <Jade>200</Jade>
             </upgradeCost>
+            <upgradeWork>27000</upgradeWork>
             <texPath>Things/Building/RescueStatue/RescueStatue_Jade</texPath>
           </li>
         </stages>

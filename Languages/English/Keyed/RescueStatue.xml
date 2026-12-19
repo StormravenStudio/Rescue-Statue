@@ -41,5 +41,6 @@
   <RescueStatue_Inspect_Cooldown>Recharge time: {0} per charge</RescueStatue_Inspect_Cooldown>
   <RescueStatue_Inspect_Mode>Mode: {0}</RescueStatue_Inspect_Mode>
   <RescueStatue_Inspect_UpgradeNeeds>Upgrading to {0}: still needs {1}</RescueStatue_Inspect_UpgradeNeeds>
+  <RescueStatue_Inspect_UpgradeWork>{0} upgrade: {1}% of the work done</RescueStatue_Inspect_UpgradeWork>
 
 </LanguageData>
