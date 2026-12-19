@@ -1,0 +1,270 @@
+---
+
+description: "Task list for Rescue Statue (spec 001)"
+---
+
+# Tasks: Rescue Statue
+
+**Input**: Design documents from `specs/001-rescue-statue/` (plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md). Built from `docs/PRD.md` (approved by the customer on 2026-12-18).
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/defs-contract.md, contracts/gizmos-and-text.md, contracts/test-hooks.md, quickstart.md
+
+**Tests**: Constitution VI requires in-game tests. The Pickle feature files (`Pickle/Features/rescue-statue.feature`, `Pickle/Features/loads-cleanly.feature`) are written by the **QA Analyst** before any code (studio rules, step 5), from the scenario map in quickstart.md. The tasks below cover the **custom step code** the developer writes so those scenarios can run, one steps file per story. Do not edit the `.feature` files: if a test looks wrong, report it to the Lead Developer.
+
+**Organization**: tasks are grouped by user story so each story can be built and tested on its own. The developer is called one phase at a time.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: can run in parallel (different files, no dependency on unfinished tasks)
+- **[Story]**: which user story the task belongs to (US1–US6, from spec.md)
+- Paths are relative to the repo root `E:/RimWorldDev/RescueStatue/`
+
+## Rules that apply to every task
+
+- RimWorld 1.7 only, `net10.0`, output to `Assemblies/` (constitution I). No `LoadFolders.xml`.
+- No Harmony patches (research R10). No DLC-only defs or DefOfs; Ideology checks only through `ModsConfig.IdeologyActive` (constitution V).
+- Every player-facing string is a Keyed string from contracts/gizmos-and-text.md. No hard-coded English in C#.
+- All numbers come from the ThingDef and `RescueStatueExtension` (data-model.md), never from C# constants (constitution III).
+- A rescue only moves the pawn; it never touches hediffs, needs or equipment (constitution IV, research R7).
+- Pickle steps do all game access inside `OnMain(...)` (`E:/RimWorldDev/_studio/templates/pickle-steps/README.md`, rule 3).
+- Commit after each phase with a message naming the task IDs. The privacy commit check must pass; never use `--no-verify`.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: projects that build, an empty mod that loads.
+
+- [ ] T001 Create `Source/RescueStatue.csproj`: `net10.0` only, LangVersion latest, `Krafs.Rimworld.Ref` 1.7.4984-unstable (ExcludeAssets runtime), Harmony 3.0 referenced from the Harmony mod's 1.7 assembly with `Private=false`, output `..\Assemblies\`, no `AppendTargetFrameworkToOutputPath`. Copy the 1.7 half of TattooMagic's csproj (`E:/RimWorldDev/TattooMagic/`), including the post-build copy of About, Assemblies, Defs, Languages, Textures and Pickle to `$(RimWorldModsPath)/RescueStatue` using `E:/RimWorldDev/Directory.Build.props`. Delete `Source/.gitkeep`.
+- [ ] T002 [P] Check `About/About.xml`: supportedVersions lists only 1.7, Harmony (brrainz.harmony) is a dependency and loads before this mod, packageId matches the repo. Fix only what's wrong.
+- [ ] T003 [P] Add `Assemblies/` build artefacts other than `RescueStatue.dll` (pdb, deps.json) and `Pickle/Steps/bin|obj` to `.gitignore` if not already covered; `Assemblies/RescueStatue.dll` and `Pickle/Assemblies/*.dll` are shipped/used and stay tracked per the studio convention in TattooMagic.
+- [ ] T004 Create `Pickle/Steps/RescueStatueSteps.csproj` from `E:/RimWorldDev/_studio/templates/pickle-steps/ReproSteps.csproj`: `net10.0`, references the game, Pickle's 1.7 assembly and `..\..\Assemblies\RescueStatue.dll` (all `Private=false`), output `..\Assemblies\`. Add an empty `Pickle/Steps/CommonSteps.cs` with the namespace and the `OnMain` helper pattern from the template README.
+- [ ] T005 `dotnet build` both projects (quickstart.md, "Build"): 0 errors.
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: the statue exists as a def and a class with all its saved state, so every story can build on it.
+
+**⚠️ CRITICAL**: no user story work can begin until this phase is complete.
+
+- [ ] T006 [P] Create `Source/RescueStatueMod.cs`: `[StaticConstructorOnStartup]` static class that creates `new Harmony("daraynlb.rescuestatue")` and calls `PatchAll()` (research R10). No patches.
+- [ ] T007 [P] Create `Source/RescueStatueExtension.cs`: `DefModExtension` with the fields `checkIntervalTicks`, `healthThreshold`, `bleedOutHoursThreshold`, `autoSkipRadius`, `stages` per data-model.md `RescueStatueExtension.*`, and class `RescueStatueStage` with `labelKey`, `maxCharges`, `cooldownDays`, `upgradeCost` (`List<ThingDefCountClass>`), `texPath` per data-model.md `RescueStatueStage.*`. Implement `ConfigErrors()` with the validation rules in data-model.md (at least one stage, maxCharges ≥ 1, cooldownDays > 0, stages 1+ have a non-empty cost).
+- [ ] T008 [P] Create `Source/RescueStatueDefOf.cs`: `[DefOf]` class for our own defs only: `ThingDef RescueStatue`, `WorkGiverDef RescueStatue_HaulUpgradeMaterials` (the second can be added in T046 if preferred). Static constructor calls `DefOfHelper.EnsureInitializedInCtor`.
+- [ ] T009 Create `Defs/ThingDefs_Buildings/RescueStatue.xml` exactly as contracts/defs-contract.md, ThingDef `RescueStatue`: `ParentName="SculptureBase"`, thingClass, size (2,2), tickerType Rare, graphicData (drawSize 2.6,2.6), Stony only with costStuffCount 500, costList Silver 500 + Jade 50, recipeMaker with Artistic 7 and no research, paintable false, empty `thingSetMakerTags`/`tradeTags` (Inherit="False"), comps re-listed without Styleable (research R1), placeWorkers adding `RescueStatue.PlaceWorker_OnePerMap` after the inherited one, and the full `RescueStatueExtension` stage table. Write the player-facing description from the PRD. StatBases: at least the vanilla grand-sculpture level. Leave the placeWorker entry in but if `PlaceWorker_OnePerMap` doesn't exist yet, add a stub class in T010 so the def loads. Delete `Defs/.gitkeep`.
+- [ ] T010 [P] Create `Source/PlaceWorker_OnePerMap.cs` as a stub `PlaceWorker` that allows everything (filled in by T029), so the ThingDef resolves.
+- [ ] T011 Create `Source/Building_RescueStatue.cs`: `public class Building_RescueStatue : Building_Art` with `enum RescueMode { Auto, Manual }` and every field in data-model.md `Building_RescueStatue.*` (`stage`, `charges`, `rechargeTicks`, `mode`, `rescueSlaves`, `rescueAnimals`, `pendingStage`, `innerContainer`, `initialized`) and the derived members `Ext`, `Stage`, `MaxCharges`, `CooldownTicks`, `TicksToNextCharge`. `SpawnSetup`: when `!respawningAfterLoad && !initialized`, apply the defaults (charges = stage 0 maxCharges, Auto, both toggles on, pendingStage -1) and set `initialized`. `ExposeData`: scribe every field with the names in data-model.md (`Scribe_Deep` for `innerContainer`), and on `PostLoadInit` clamp `stage` and `charges` and repair the invariants in data-model.md "Validation / invariants". Construct `innerContainer` in the constructor. Expose the public read-only properties from contracts/test-hooks.md (`Stage`, `Charges`, `MaxCharges`, `CooldownTicks`, `RechargeTicks`, `TicksToNextCharge`, `Mode` get/set, `RescueSlaves`, `RescueAnimals`, `PendingStage`) and `DebugSetCharges(int n)` (clamped to 0..MaxCharges).
+- [ ] T012 [P] Create `Languages/English/Keyed/RescueStatue.xml` with every key in contracts/gizmos-and-text.md "Keyed list (minimum)" and the English texts given there. Delete `Languages/English/Keyed/.gitkeep`.
+- [ ] T013 [P] Create placeholder textures so the def loads without errors: `Textures/Things/Building/RescueStatue/RescueStatue_Brown.png`, `_Silver.png`, `_Gold.png`, `_Jade.png` (about 256×256, transparent background) and the seven icons in `Textures/UI/Commands/RescueStatue/` (plan.md). Make them yourself (for example with a small script outside the repo); original work only, nothing copied from the game or other mods. Final art is checked by M6/M7. Delete `Textures/.gitkeep`.
+- [ ] T014 Build, deploy and confirm with the test-engineer's `loads-cleanly` run (or a manual launch log check) that the mod loads with 0 errors and 0 warnings (SC-001).
+
+**Checkpoint**: the statue def loads and can be spawned in dev mode with its default state.
+
+---
+
+## Phase 3: User Story 1 - Saving a downed colonist automatically (Priority: P1) 🎯 MVP
+
+**Goal**: in auto mode the statue moves colonists who are close to death to a free cell next to it, one charge each, lowest health first, with a flash and a message, never healing.
+
+**Independent Test**: quickstart.md rows US1-1 to US1-7: statue in Auto with charges, colonist downed far away at ≤10% health (or bleeding out), `DoAutoCheck()`, pawn next to the footprint, one charge fewer, hediffs unchanged, message posted.
+
+### Implementation for User Story 1
+
+- [ ] T015 [US1] Create `Source/RescueUtility.cs` (public static class) with `IsCloseToDeath(Pawn p, RescueStatueExtension ext)` per research R6 (health ≤ `healthThreshold`, or bleeding and `HealthUtility.TicksUntilDeathDueToBloodLoss(p)` < `bleedOutHoursThreshold × GenDate.TicksPerHour`), using data-model.md `RescueStatueExtension.healthThreshold` and `RescueStatueExtension.bleedOutHoursThreshold`.
+- [ ] T016 [US1] In `Source/RescueUtility.cs`, add `IsEligible(Pawn p, Building_RescueStatue s, bool manual)` with step 1 of research R4 (alive, spawned, same map, downed) and the **colonist** kind check (`IsFreeNonSlaveColonist`, not `IsQuestLodger()`). Leave clear extension points for slaves, animals, toggles, bed and skip radius (US3), plus the auto-only skip radius check now: skip pawns within data-model.md `RescueStatueExtension.autoSkipRadius` cells of the footprint when `manual == false` (FR-009).
+- [ ] T017 [US1] In `Source/RescueUtility.cs`, add `TryFindLandingCell(Building_RescueStatue s, out IntVec3 cell)` per research R7: random in-bounds, standable, unfogged, pawn-free cell from `GenAdj.CellsAdjacent8Way(s)`; else the nearest such cell from `GenRadial.RadialCellsAround` (radius ~30) that is reachable from a cell next to the statue; else false.
+- [ ] T018 [US1] In `Source/RescueUtility.cs`, add `DoRescue(Building_RescueStatue s, Pawn p)` per research R7 and R12: find the landing cell (false → return false, nothing else happens), `pather?.StopDead()`, set `Position`, `Notify_Teleported(true, true)`, flash (`FleckMaker.Static` ExplosionFlash + `ThrowLightningGlow`) and one Core sound at the landing cell, `Messages.Message("RescueStatue_Rescued".Translate(p.LabelShort), new LookTargets(p), MessageTypeDefOf.PositiveEvent)`. No letter, no hediff calls. Returns true only when the pawn moved.
+- [ ] T019 [US1] In `Source/RescueUtility.cs`, add `CollectAutoTargets(Building_RescueStatue s, List<Pawn> into)`: from `s.Map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer)`, eligible with `manual: false` and close to death, sorted by `SummaryHealthPercent` ascending then `thingIDNumber` (research R6). Prisoners are not in the player faction list, which is fine: they are never eligible.
+- [ ] T020 [US1] In `Source/Building_RescueStatue.cs`, add the charge spend `TrySpendChargeFor(Pawn p)` (calls `DoRescue`; on success `charges -= 1`, and if it was at max `rechargeTicks = 0`) per data-model.md "State transitions: Charges" and FR-017, and public `DoAutoCheck()`: does nothing unless `Spawned`, `mode == Auto` and `charges > 0`; fills a reused static `List<Pawn>` with `CollectAutoTargets` and rescues in order while charges remain.
+- [ ] T021 [US1] In `Source/Building_RescueStatue.cs`, override `TickRare()`: call `base.TickRare()`, then `DoAutoCheck()` (recharge is added in US5, upgrades backstop in US6).
+- [ ] T022 [US1] Create `Pickle/Steps/RescueSteps.cs` with the custom steps the QA Analyst's report lists for US1 (contracts/test-hooks.md, "What the steps do themselves"): spawn a statue at a cell, down a colonist at N cells with health at X%, add bleeding so the pawn bleeds out in under 2 hours, record and compare the hediff list (def, part, severity), downed state and equipment, call `DoAutoCheck()`, assert the pawn touches the footprint, assert charges, assert a message naming the pawn was posted.
+- [ ] T023 [US1] Build both projects; the test-engineer runs the US1 scenarios (US1-1 to US1-7). Record results in this file.
+
+**Checkpoint**: User Story 1 works on its own: an MVP statue that saves colonists in auto mode.
+
+---
+
+## Phase 4: User Story 2 - Picking who to rescue by hand (Priority: P1)
+
+**Goal**: a mode toggle, and in manual mode a targeting gizmo that rescues any eligible pawn at any health.
+
+**Independent Test**: quickstart.md rows US2-1 to US2-6.
+
+### Implementation for User Story 2
+
+- [ ] T024 [US2] In `Source/Building_RescueStatue.cs`, add public `TryRescueManual(Pawn p)` (contracts/test-hooks.md): false unless `mode == Manual`, `charges > 0` and `RescueUtility.IsEligible(p, this, manual: true)`; then `TrySpendChargeFor(p)`.
+- [ ] T025 [US2] In `Source/Building_RescueStatue.cs`, override `GetGizmos()` (after `base.GetGizmos()`, only for a spawned player-faction statue) with gizmo 1 **Mode** (`Command_Action`, icon ModeAuto/ModeManual, label/desc from Keyed, flips `mode`) and gizmo 2 **Rescue** (`Command_Target`, shown only in Manual, targeting parameters and validator exactly as contracts/gizmos-and-text.md "Rescue targeting", action calls `TryRescueManual`; disabled with `RescueStatue_NoCharges` and `TicksToNextCharge.ToStringTicksToPeriod()` when `charges == 0`). Add a dev-mode-only gizmo that calls `DebugSetCharges` (refill / empty).
+- [ ] T026 [US2] Create `Pickle/Steps/ManualSteps.cs` with the custom steps the QA Analyst lists for US2: switch mode, call `TryRescueManual`, find the gizmos of a statue and assert whether a `Command_Target` is present, read its disabled reason, invoke the Mode gizmo's action.
+- [ ] T027 [US2] Build both projects; the test-engineer runs the US2 scenarios. Record results.
+
+**Checkpoint**: User Stories 1 and 2 both work.
+
+---
+
+## Phase 5: User Story 4 - Building the statue (Priority: P1)
+
+**Goal**: made at the sculptor's table (no research, Artistic 7, 500 stone + 500 silver + 50 jade), one per map, starting full, Auto, toggles on, brown.
+
+**Independent Test**: quickstart.md rows US4-1 to US4-5.
+
+### Implementation for User Story 4
+
+- [ ] T028 [US4] Verify the generated recipe in `Defs/ThingDefs_Buildings/RescueStatue.xml`: recipe users include TableSculpting, no research prerequisite, Artistic 7, cost 500 Stony stuff + Silver 500 + Jade 50; and that Metallic/Woody stuff is not allowed (defs-contract rule on `stuffCategories Inherit="False"`). Fix the XML if needed.
+- [ ] T029 [US4] Fill in `Source/PlaceWorker_OnePerMap.cs` per research R11: `AllowsPlacing` refuses when the map already has a `RescueStatue` or a `Blueprint_Install` of one, other than `thingToIgnore`; returns `"RescueStatue_OnePerMap".Translate()`. Moving the same statue on its map is allowed.
+- [ ] T030 [US4] Confirm `Building_RescueStatue.SpawnSetup` (T011) gives a brand-new statue Charges 2, Stage 0, Auto, both toggles on, and that a reinstalled statue keeps its state (the `initialized` flag in data-model.md `Building_RescueStatue.initialized`).
+- [ ] T031 [US4] Create `Pickle/Steps/BuildSteps.cs` with the custom steps the QA Analyst lists for US4: find the recipe for RescueStatue and assert users, research, skill and cost; call `PawnSatisfiesSkillRequirements` for a pawn with Artistic set to 6 and 7; call `PlaceWorker_OnePerMap.AllowsPlacing` with a statue, an install blueprint, and the same statue as `thingToIgnore`.
+- [ ] T032 [US4] Build both projects; the test-engineer runs the US4 scenarios. Record results.
+
+**Checkpoint**: Stories 1, 2 and 4 together are the minimum product.
+
+---
+
+## Phase 6: User Story 3 - Who can and can't be saved, and the toggles (Priority: P2)
+
+**Goal**: slaves (Ideology) and colony animals are eligible; toggles stop auto mode from rescuing them; prisoners, guests, enemies, wild animals and corpses never; auto mode skips pawns on anything that counts as a bed.
+
+**Independent Test**: quickstart.md rows US3-1 to US3-9 and the "carried pawn" edge case.
+
+### Implementation for User Story 3
+
+- [ ] T033 [US3] In `Source/RescueUtility.cs`, add `IsInBed(Pawn p)` per research R5: `RestUtility.CurrentBed(p) != null` or any `Building_Bed` among the things on `p.Position` (covers beds, hospital beds, sleeping spots, animal beds and animal sleeping spots).
+- [ ] T034 [US3] In `Source/RescueUtility.cs`, complete `IsEligible` per research R4: slave check first (`ModsConfig.IdeologyActive && p.IsSlaveOfColony`), then free colonist, then colony animal (`RaceProps.Animal && Faction == Faction.OfPlayer`); everything else false (colony mechs and mutants are out, R4 literal reading). Auto mode only (`manual == false`): skip slaves when `RescueSlaves` is off, animals when `RescueAnimals` is off, and pawns where `IsInBed` is true. Colonists can't be toggled off (FR-008).
+- [ ] T035 [US3] In `Source/Building_RescueStatue.cs`, add gizmo 3 **Rescue slaves** (`Command_Toggle`, shown only when `ModsConfig.IdeologyActive`) and gizmo 4 **Rescue animals** (`Command_Toggle`, always), with "Auto mode only" in their descriptions (contracts/gizmos-and-text.md).
+- [ ] T036 [US3] Create `Pickle/Steps/EligibilitySteps.cs` with the custom steps the QA Analyst lists for US3: spawn and down a slave (only when Ideology is active; otherwise the step reports it is skipped the way the template README describes), a colony animal, a prisoner, a guest, an enemy, a wild animal; put a pawn on a sleeping spot / animal bed; set toggles; have one pawn carry another (`carryTracker.TryStartCarry`) and assert not eligible; assert whether the slave toggle gizmo is present.
+- [ ] T037 [US3] Build both projects; the test-engineer runs the US3 scenarios (with Ideology off, and on if the setup has it). Record results.
+
+**Checkpoint**: eligibility matches FR-004 to FR-009 in both modes.
+
+---
+
+## Phase 7: User Story 5 - Charges and recharging (Priority: P2)
+
+**Goal**: charges return one at a time per cooldown while below max; the inspect panel shows charges and time to the next one; everything survives save/load and minifying.
+
+**Independent Test**: quickstart.md rows US5-1 to US5-5 and the "minified" edge case.
+
+### Implementation for User Story 5
+
+- [ ] T038 [US5] In `Source/Building_RescueStatue.cs` `TickRare()`, add the recharge step before the auto check, per data-model.md "State transitions: Charges" and research R3: below max, `rechargeTicks += 250`; at or over `CooldownTicks`, subtract it and add one charge (at most one per tick); at max, `rechargeTicks = 0`. Uses data-model.md `RescueStatueStage.cooldownDays` via `CooldownTicks`.
+- [ ] T039 [US5] In `Source/Building_RescueStatue.cs`, override `GetInspectString()`: base string, then lines 1–4 of contracts/gizmos-and-text.md "Inspect string" (stage, charges, next charge or recharge time, mode). Line 5 (upgrade needs) comes in T047.
+- [ ] T040 [US5] Check the save/load and minify paths in `Source/Building_RescueStatue.cs`: all fields in `ExposeData` (T011) round-trip, the minified statue doesn't tick, and reinstalling keeps state (FR-025). Fix anything missing.
+- [ ] T041 [US5] Create `Pickle/Steps/ChargeSteps.cs` with the custom steps the QA Analyst lists for US5: advance N ticks on a statue by calling `TickRare` N/250 times on the main thread, assert `Charges`, `MaxCharges`, `CooldownTicks`, `RechargeTicks`, read the inspect string, set a full test state (charges, recharge progress, mode, toggles), minify and reinstall the statue. Save and reload use Pickle's stock steps.
+- [ ] T042 [US5] Build both projects; the test-engineer runs the US5 scenarios. Record results.
+
+**Checkpoint**: the charge limit and its display work; state is save-safe.
+
+---
+
+## Phase 8: User Story 6 - Upgrading the statue (Priority: P2)
+
+**Goal**: three upgrades in order (silver 500, gold 200, jade 200), materials hauled by colonists, each adding a max charge and one charge now, shortening the cooldown with carry-over, and changing the look; cancel drops what was delivered; deconstruct refunds installed upgrades.
+
+**Independent Test**: quickstart.md rows US6-1 to US6-7, "Haul upgrade materials" and "Edge: deconstruct refund".
+
+### Implementation for User Story 6
+
+- [ ] T043 [US6] In `Source/Building_RescueStatue.cs`, implement `IThingHolder` (`GetDirectlyHeldThings` → `innerContainer`, `GetChildHolders`) and the public `OrderUpgrade()` (only when `pendingStage == -1` and `stage` < last; sets `pendingStage = stage + 1`), `CancelUpgrade()` (`innerContainer.TryDropAll(Position, Map, ThingPlaceMode.Near)`, `pendingStage = -1`) and `StillNeeded(ThingDef def)` (pending stage cost minus what's held), per data-model.md "State transitions: Upgrade" and data-model.md `RescueStatueStage.upgradeCost`.
+- [ ] T044 [US6] In `Source/Building_RescueStatue.cs`, add `TryInstallUpgrade()`: when every cost line is fully held, destroy the held materials, `stage = pendingStage`, `pendingStage = -1`, `charges = min(charges + 1, MaxCharges)`, keep `rechargeTicks` (set to 0 if now at max), `DirtyMapMesh(Map)`, post `RescueStatue_UpgradeInstalled` (PositiveEvent, LookTargets = statue). Call it from `INotifyHauledTo.Notify_HauledTo` and as a backstop in `TickRare()` (FR-022, FR-023).
+- [ ] T045 [US6] In `Source/Building_RescueStatue.cs`, override `Graphic` per research R8: one `Graphic_Single` per stage from data-model.md `RescueStatueStage.texPath`, `ShaderDatabase.Cutout`, `def.graphicData.drawSize`, `Color.white`, built lazily and cached (FR-024).
+- [ ] T046 [US6] Create `Source/WorkGiver_HaulToRescueStatue.cs` (`WorkGiver_Scanner`) per research R9: `PotentialWorkThingsGlobal` = statues on the map with an upgrade pending; `HasJobOnThing` checks not forbidden, not burning, reservable, and something still needed (minus amounts already en route where 1.7 supports it); `JobOnThing` finds the closest reachable unforbidden stack with `GenClosest.ClosestThingReachable` and returns `JobMaker.MakeJob(JobDefOf.HaulToContainer, stack, statue)` with `count = min(stillNeeded, stack.stackCount)`. Create `Defs/WorkGiverDefs/RescueStatue_WorkGivers.xml` with WorkGiverDef `RescueStatue_HaulUpgradeMaterials` exactly as contracts/defs-contract.md. If vanilla `JobDriver_HaulToContainer` won't take the statue in 1.7, use the R9 fallback (`JobDriver_HaulToRescueStatue` + JobDef `RescueStatue_HaulToStatue`) and say so in the phase report.
+- [ ] T047 [US6] In `Source/Building_RescueStatue.cs`, add gizmo 5 **Upgrade** (label/desc name the next stage and its cost) and gizmo 6 **Cancel upgrade**, as contracts/gizmos-and-text.md, and inspect line 5 `RescueStatue_Inspect_UpgradeNeeds`.
+- [ ] T048 [US6] In `Source/Building_RescueStatue.cs`, override `Destroy(DestroyMode mode)` (or `DeSpawn`, whichever runs before the map is lost) per data-model.md "Destroy / deconstruct": always drop `innerContainer` near the statue; on `DestroyMode.Deconstruct` also drop, for each installed stage 1..stage, `GenMath.RoundRandom(count × def.resourcesFractionWhenDeconstructed)` of its material. Don't drop on minify (`DestroyMode` / despawn for minifying keeps the container inside the statue).
+- [ ] T049 [US6] Create `Pickle/Steps/UpgradeSteps.cs` with the custom steps the QA Analyst lists for US6: order/cancel an upgrade, put N of a material straight into the statue's container and trigger the install, assert `StillNeeded`, read the Upgrade gizmo's label, count a material on the ground next to the statue, deconstruct the statue, spawn a material stack in a stockpile and run ticks until a hauler finishes (generous tick limit).
+- [ ] T050 [US6] Build both projects; the test-engineer runs the US6 scenarios. Record results.
+
+**Checkpoint**: all user stories work on their own and together.
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns
+
+**Purpose**: edge cases across stories, art, docs, final clean run.
+
+- [ ] T051 [P] Steps for the remaining edge cases in `Pickle/Steps/EdgeSteps.cs` as the QA Analyst lists them: wall in every cell touching the footprint (pawn lands on the nearest reachable free cell; fully enclosed, no rescue and no charge spent), pawn already within 2 cells, corpse.
+- [ ] T052 [P] Replace the placeholder textures from T013 with finished original art for the four stages (brown tree; silver tree; silver with gold lines; silver with gold lines and green swirls) and the seven gizmo icons, if the developer can produce them; otherwise keep the placeholders and list "final art" as an open item in the phase report for the owner. No assets from the game or other mods.
+- [ ] T053 [P] Update `README.md` with what the mod does, requirements (RimWorld 1.7, Harmony; Ideology optional) and the build command from quickstart.md.
+- [ ] T054 Run the full suite (quickstart.md, "Run the tests") with Ideology off, and on if available: every scenario in `loads-cleanly.feature` and `rescue-statue.feature` passes with 0 console errors and warnings (SC-001). Record results here.
+- [ ] T055 Check the shipped DLL has no reference to Pickle and no test-only code (plan.md, Structure Decision), and that `Patches/` is still empty.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: no dependencies.
+- **Foundational (Phase 2)**: needs Setup. Blocks every story.
+- **US1 (Phase 3)**: needs Foundational. Creates `RescueUtility` and the charge spend that US2, US3 and US5 build on.
+- **US2 (Phase 4)**: needs US1 (`TrySpendChargeFor`, `IsEligible`, `DoRescue`).
+- **US4 (Phase 5)**: needs Foundational only; can run before or alongside US1/US2 (different files apart from T030, which is a check).
+- **US3 (Phase 6)**: needs US1 (`IsEligible`) and US2 (gizmo list).
+- **US5 (Phase 7)**: needs US1 (`TickRare`, charge spend) and US2 (inspect/gizmo base).
+- **US6 (Phase 8)**: needs US5 (recharge carry-over, inspect string) and US2 (gizmo list).
+- **Polish (Phase 9)**: needs all stories.
+
+### User Story Dependencies
+
+- US1 → US2 → US3; US1 → US5 → US6; US4 independent after Foundational.
+- Every story stays independently testable: each has its own Pickle scenarios and its own steps file.
+
+### Within Each Story
+
+- Mod code first, then the steps file for that story, then build and the test-engineer's run.
+- `Source/Building_RescueStatue.cs` and `Source/RescueUtility.cs` are shared files, so tasks touching them within a phase run in order (no [P]).
+
+### Parallel Opportunities
+
+- Phase 1: T002, T003 alongside T001.
+- Phase 2: T006, T007, T008, T010, T012, T013 in parallel; T009 after T007 and T010; T011 after T007.
+- US4 (Phase 5) can run in parallel with US1/US2 if two developers are available.
+- Phase 9: T051, T052, T053 in parallel.
+
+---
+
+## Parallel Example: Phase 2
+
+```text
+Task: "T006 RescueStatueMod.cs (Harmony instance, no patches)"
+Task: "T007 RescueStatueExtension.cs (stage table + ConfigErrors)"
+Task: "T012 Keyed strings in Languages/English/Keyed/RescueStatue.xml"
+Task: "T013 Placeholder textures"
+```
+
+## Parallel Example: US4 alongside US1
+
+```text
+Developer A: T015–T023 (RescueUtility, auto check, RescueSteps.cs)
+Developer B: T028–T032 (recipe check, PlaceWorker_OnePerMap, BuildSteps.cs)
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1)
+
+1. Phase 1 Setup, Phase 2 Foundational.
+2. Phase 3 (US1): auto rescue of colonists.
+3. Stop and validate: US1 scenarios pass.
+
+### Incremental Delivery
+
+1. Setup + Foundational → the def loads.
+2. US1 → auto rescue (MVP).
+3. US2 → manual mode.
+4. US4 → craftable, one per map (minimum product complete).
+5. US3 → slaves, animals, toggles, beds.
+6. US5 → recharge and inspect panel.
+7. US6 → upgrades, hauling, looks, refunds.
+8. Polish → edge cases, art, full clean run.
+
+The studio calls the developer **one phase at a time** (studio rules, step 6), with a checkpoint after each.
+
+---
+
+## Notes
+
+- Pickle scenarios need the owner's fixture save `Pickle/Fixtures/rescue-statue-base.rws` (quickstart.md, "Fixture"). If it isn't there when the first test run is due, the run stops `waiting-owner` (studio rules, step 8).
+- Never weaken a test to make it pass; report a test that looks wrong to the Lead Developer.
+- Never change the approved numbers; they are in the XML only.
