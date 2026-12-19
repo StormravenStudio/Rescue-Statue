@@ -104,6 +104,98 @@ namespace RescueStatue
 
         public int PendingStage => pendingStage;
 
+        // ---------------------------------------------------------------------------------
+        // Rescues (FR-007, FR-017)
+        // ---------------------------------------------------------------------------------
+
+        /// <summary>Reused by the auto check so it allocates nothing per tick.</summary>
+        private static readonly List<Pawn> tmpAutoTargets = new List<Pawn>();
+
+        /// <summary>
+        /// What TickRare does for auto mode, callable directly by tests: rescues every eligible pawn
+        /// close to death, lowest health first, one charge each, while charges remain. Does nothing
+        /// (and looks at no pawns) unless the statue is spawned, in auto mode and has a charge.
+        /// </summary>
+        public void DoAutoCheck()
+        {
+            if (!Spawned || mode != RescueMode.Auto || charges <= 0)
+            {
+                return;
+            }
+
+            tmpAutoTargets.Clear();
+            RescueUtility.CollectAutoTargets(this, tmpAutoTargets);
+            for (int i = 0; i < tmpAutoTargets.Count && charges > 0; i++)
+            {
+                TrySpendChargeFor(tmpAutoTargets[i]);
+            }
+
+            tmpAutoTargets.Clear();
+        }
+
+        /// <summary>
+        /// Rescues the pawn and spends one charge, but only if the pawn was actually moved (FR-017).
+        /// If the statue was full, the recharge starts from zero.
+        /// </summary>
+        private bool TrySpendChargeFor(Pawn p)
+        {
+            if (charges <= 0)
+            {
+                return false;
+            }
+
+            bool wasFull = charges >= MaxCharges;
+            if (!RescueUtility.DoRescue(this, p))
+            {
+                return false;
+            }
+
+            charges--;
+            if (wasFull)
+            {
+                rechargeTicks = 0;
+            }
+
+            return true;
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Ticking (research R3)
+        // ---------------------------------------------------------------------------------
+
+        public override void TickRare()
+        {
+            base.TickRare();
+            TickRecharge();
+            DoAutoCheck();
+        }
+
+        /// <summary>
+        /// One rare tick of recharge: below the maximum, progress grows by one rare-tick interval and
+        /// turns into a charge once it reaches the cooldown (at most one per tick). At the maximum
+        /// nothing builds up (FR-019).
+        /// </summary>
+        private void TickRecharge()
+        {
+            if (charges >= MaxCharges)
+            {
+                rechargeTicks = 0;
+                return;
+            }
+
+            rechargeTicks += GenTicks.TickRareInterval;
+            if (rechargeTicks >= CooldownTicks)
+            {
+                rechargeTicks -= CooldownTicks;
+                charges++;
+            }
+
+            if (charges >= MaxCharges)
+            {
+                rechargeTicks = 0;
+            }
+        }
+
         /// <summary>Sets the charges (clamped to 0..MaxCharges). Used by tests and a dev-mode gizmo.</summary>
         public void DebugSetCharges(int n)
         {
