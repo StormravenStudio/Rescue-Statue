@@ -148,10 +148,18 @@ namespace RescueStatue.Steps
 
                 int ran = 0, skipped = 0, made = 0;
                 var failures = new List<string>();
+                var skippedNames = new List<string>();
                 foreach (TraderKindDef kind in DefDatabase<TraderKindDef>.AllDefsListForReading)
                 {
                     foreach (StockGenerator gen in kind.stockGenerators ?? new List<StockGenerator>())
                     {
+                        if (gen == null)
+                        {
+                            skippedNames.Add($"{kind.defName} has a null generator entry");
+                            skipped++;
+                            continue;
+                        }
+
                         for (int i = 0; i < StockRuns; i++)
                         {
                             List<Thing> things;
@@ -159,9 +167,10 @@ namespace RescueStatue.Steps
                             {
                                 things = gen.GenerateThings(map.Tile, null).ToList();
                             }
-                            catch (Exception)
+                            catch (Exception ex)
                             {
                                 skipped++;
+                                skippedNames.Add($"{kind.defName}'s {gen.GetType().Name} ({ex.GetType().Name}: {ex.Message})");
                                 break;
                             }
 
@@ -180,7 +189,7 @@ namespace RescueStatue.Steps
                     }
                 }
 
-                ctx.Attach("stock-runs", $"{ran} generator run(s) made {made} thing(s); {skipped} generator(s) skipped because they threw");
+                ctx.Attach("stock-runs", $"{ran} generator run(s) made {made} thing(s); {skipped} generator(s) skipped because they threw" + (skippedNames.Count == 0 ? "" : ": " + string.Join("; ", skippedNames)));
                 ctx.Require(ran > 0, "no stock generator ran, so this check would pass for nothing");
                 ctx.Assert(failures.Count == 0, "expected no trader stock to include a rescue statue; " + string.Join("; ", failures.Distinct()));
             });

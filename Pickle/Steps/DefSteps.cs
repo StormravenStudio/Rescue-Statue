@@ -234,28 +234,72 @@ namespace RescueStatue.Steps
                 ThingDef steel = RequireThingDef(ctx, "Steel");
                 List<TraderKindDef> kinds = DefDatabase<TraderKindDef>.AllDefsListForReading;
                 ctx.Require(kinds.Count > 0, "there are no trader kinds in the game, so this check would pass for nothing");
-                ctx.Require(kinds.Any(k => k.stockGenerators != null && k.stockGenerators.Any(g => g.HandlesThingDef(steel))),
-                    "no trader kind has a stock generator that handles Steel, so the generator check can't be trusted");
-
                 var failures = new List<string>();
+                bool steelHandled = false;
+                int generatorsChecked = 0;
                 foreach (TraderKindDef kind in kinds)
                 {
-                    if (kind.WillTrade(statue))
+                    if (kind == null)
                     {
-                        failures.Add($"{kind.defName} will trade it");
+                        failures.Add("a null entry in the trader kind list");
+                        continue;
                     }
 
-                    foreach (StockGenerator gen in kind.stockGenerators ?? new List<StockGenerator>())
+                    try
                     {
-                        if (gen.HandlesThingDef(statue))
+                        if (kind.WillTrade(statue))
                         {
-                            failures.Add($"{kind.defName}'s generator {gen.GetType().Name} handles it");
+                            failures.Add($"{kind.defName} will trade it");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        failures.Add($"{kind.defName}: WillTrade(rescue statue) threw {DescribeException(ex)}");
+                    }
+
+                    if (kind.stockGenerators == null)
+                    {
+                        failures.Add($"{kind.defName} has a null stockGenerators list");
+                        continue;
+                    }
+
+                    for (int i = 0; i < kind.stockGenerators.Count; i++)
+                    {
+                        StockGenerator gen = kind.stockGenerators[i];
+                        if (gen == null)
+                        {
+                            failures.Add($"{kind.defName} has a null stock generator at index {i}");
+                            continue;
+                        }
+
+                        string who = $"{kind.defName}'s generator #{i} ({gen.GetType().FullName})";
+                        try
+                        {
+                            generatorsChecked++;
+                            if (gen.HandlesThingDef(statue))
+                            {
+                                failures.Add($"{who} handles the rescue statue");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            failures.Add($"{who}: HandlesThingDef(rescue statue) threw {DescribeException(ex)}");
+                        }
+
+                        try
+                        {
+                            steelHandled |= gen.HandlesThingDef(steel);
+                        }
+                        catch (Exception)
+                        {
+                            // Already reported above if it also throws for the statue; Steel is only the guard.
                         }
                     }
                 }
 
-                ctx.Attach("trader-kinds-checked", $"{kinds.Count} trader kind(s) checked");
+                ctx.Attach("trader-kinds-checked", $"{kinds.Count} trader kind(s), {generatorsChecked} stock generator(s) checked");
                 ctx.Assert(failures.Count == 0, "expected no trader kind to trade or stock the rescue statue; found: " + string.Join("; ", failures));
+                ctx.Require(steelHandled, "no trader kind has a stock generator that handles Steel, so the generator check can't be trusted");
             });
         }
 
@@ -306,6 +350,13 @@ namespace RescueStatue.Steps
             ctx.Assert(stage.labelKey == StageLabelKeys[index],
                 $"expected stage index {index} to be \"{stageName}\" with labelKey {StageLabelKeys[index]}; its labelKey is {stage.labelKey ?? "(none)"} (stage table out of order?)");
             return stage;
+        }
+
+        private static string DescribeException(Exception ex)
+        {
+            string[] lines = (ex.StackTrace ?? "(no stack trace)").Split('\n');
+            string top = string.Join(" | ", lines.Take(4).Select(l => l.Trim()));
+            return $"{ex.GetType().Name}: {ex.Message} at {top}";
         }
 
         private static string DescribeDefs<T>(IEnumerable<T> defs) where T : Def
