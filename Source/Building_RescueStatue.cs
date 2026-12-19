@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -267,25 +266,26 @@ namespace RescueStatue
         /// <summary>Base text, then stage, charges, next charge or recharge time, and mode.</summary>
         public override string GetInspectString()
         {
-            var sb = new StringBuilder();
+            // Lines are joined with "\n" (what RimWorld splits on); the text never ends in a blank line.
+            var lines = new List<string>();
             string baseText = base.GetInspectString();
             if (!baseText.NullOrEmpty())
             {
-                sb.AppendLine(baseText);
+                lines.Add(baseText.TrimEnd('\r', '\n'));
             }
 
             RescueStatueStage st = CurrentStageDef;
             if (st != null)
             {
-                sb.AppendLine("RescueStatue_Inspect_Stage".Translate(st.labelKey.Translate()));
+                lines.Add("RescueStatue_Inspect_Stage".Translate(st.labelKey.Translate()).ToString());
             }
 
-            sb.AppendLine("RescueStatue_Inspect_Charges".Translate(charges, MaxCharges));
-            sb.AppendLine(charges < MaxCharges
-                ? "RescueStatue_Inspect_NextCharge".Translate(TicksToNextCharge.ToStringTicksToPeriod())
-                : "RescueStatue_Inspect_Cooldown".Translate(CooldownTicks.ToStringTicksToPeriod()));
-            sb.Append("RescueStatue_Inspect_Mode".Translate(ModeLabel(mode)));
-            return sb.ToString();
+            lines.Add("RescueStatue_Inspect_Charges".Translate(charges, MaxCharges).ToString());
+            lines.Add(charges < MaxCharges
+                ? "RescueStatue_Inspect_NextCharge".Translate(TicksToNextCharge.ToStringTicksToPeriod()).ToString()
+                : "RescueStatue_Inspect_Cooldown".Translate(CooldownTicks.ToStringTicksToPeriod()).ToString());
+            lines.Add("RescueStatue_Inspect_Mode".Translate(ModeLabel(mode)).ToString());
+            return string.Join("\n", lines);
         }
 
         // ---------------------------------------------------------------------------------
