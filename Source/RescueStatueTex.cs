@@ -1,0 +1,16 @@
+using UnityEngine;
+using Verse;
+
+namespace RescueStatue
+{
+    /// <summary>Gizmo icons, loaded once at startup on the main thread.</summary>
+    [StaticConstructorOnStartup]
+    public static class RescueStatueTex
+    {
+        public static readonly Texture2D ModeAuto = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ModeAuto");
+
+        public static readonly Texture2D ModeManual = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ModeManual");
+
+        public static readonly Texture2D Rescue = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/Rescue");
+    }
+}

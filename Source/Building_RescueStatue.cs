@@ -179,16 +179,6 @@ namespace RescueStatue
         // Gizmos and inspect text (contracts/gizmos-and-text.md)
         // ---------------------------------------------------------------------------------
 
-        private static Texture2D modeAutoIcon;
-        private static Texture2D modeManualIcon;
-        private static Texture2D rescueIcon;
-
-        private static Texture2D ModeAutoIcon => modeAutoIcon ?? (modeAutoIcon = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ModeAuto"));
-
-        private static Texture2D ModeManualIcon => modeManualIcon ?? (modeManualIcon = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ModeManual"));
-
-        private static Texture2D RescueIcon => rescueIcon ?? (rescueIcon = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/Rescue"));
-
         private static string ModeLabel(RescueMode m) => (m == RescueMode.Auto ? "RescueStatue_Mode_Auto" : "RescueStatue_Mode_Manual").Translate();
 
         public override IEnumerable<Gizmo> GetGizmos()
@@ -207,7 +197,7 @@ namespace RescueStatue
             {
                 defaultLabel = "RescueStatue_Command_Mode".Translate(ModeLabel(mode)),
                 defaultDesc = "RescueStatue_Command_ModeDesc".Translate(),
-                icon = mode == RescueMode.Auto ? ModeAutoIcon : ModeManualIcon,
+                icon = mode == RescueMode.Auto ? RescueStatueTex.ModeAuto : RescueStatueTex.ModeManual,
                 action = () => mode = mode == RescueMode.Auto ? RescueMode.Manual : RescueMode.Auto,
             };
 
@@ -217,7 +207,7 @@ namespace RescueStatue
                 {
                     defaultLabel = "RescueStatue_Command_Rescue".Translate(),
                     defaultDesc = "RescueStatue_Command_RescueDesc".Translate(),
-                    icon = RescueIcon,
+                    icon = RescueStatueTex.Rescue,
                     targetingParams = new TargetingParameters
                     {
                         canTargetPawns = true,
