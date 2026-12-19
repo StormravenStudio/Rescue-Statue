@@ -234,9 +234,10 @@ namespace RescueStatue.Steps
                 ThingDef steel = RequireThingDef(ctx, "Steel");
                 List<TraderKindDef> kinds = DefDatabase<TraderKindDef>.AllDefsListForReading;
                 ctx.Require(kinds.Count > 0, "there are no trader kinds in the game, so this check would pass for nothing");
-                AttachTomesDiagnostic(ctx, statue);
+                ThingDef control = RequireThingDef(ctx, "SculptureLarge");
 
                 var failures = new List<string>();
+                var skipped = new List<string>();
                 bool steelHandled = false;
                 int generatorsChecked = 0;
                 foreach (TraderKindDef kind in kinds)
@@ -254,9 +255,10 @@ namespace RescueStatue.Steps
                             failures.Add($"{kind.defName} will trade it");
                         }
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        failures.Add($"{kind.defName}: WillTrade(rescue statue) threw {DescribeException(ex)}");
+                        // Some generators (the book generator) throw without a game; the per-generator
+                        // results below decide. A true result above still fails.
                     }
 
                     if (kind.stockGenerators == null)
@@ -277,31 +279,57 @@ namespace RescueStatue.Steps
                         string who = $"{kind.defName}'s generator #{i} ({gen.GetType().FullName})";
                         try
                         {
+                            bool handles = gen.HandlesThingDef(statue);
                             generatorsChecked++;
-                            if (gen.HandlesThingDef(statue))
+                            if (handles)
                             {
                                 failures.Add($"{who} handles the rescue statue");
+                            }
+
+                            try
+                            {
+                                steelHandled |= gen.HandlesThingDef(steel);
+                            }
+                            catch (Exception)
+                            {
+                                // Steel is only the guard.
                             }
                         }
                         catch (Exception ex)
                         {
-                            failures.Add($"{who}: HandlesThingDef(rescue statue) threw {DescribeException(ex)}");
-                        }
+                            // Not checkable without a game only if a vanilla sculpture throws the same way.
+                            Exception controlEx = null;
+                            try
+                            {
+                                gen.HandlesThingDef(control);
+                            }
+                            catch (Exception cex)
+                            {
+                                controlEx = cex;
+                            }
 
-                        try
-                        {
-                            steelHandled |= gen.HandlesThingDef(steel);
-                        }
-                        catch (Exception)
-                        {
-                            // Already reported above if it also throws for the statue; Steel is only the guard.
+                            if (controlEx != null && controlEx.GetType() == ex.GetType())
+                            {
+                                skipped.Add($"not checkable without a game: {who}, {ex.GetType().Name}: {ex.Message}");
+                            }
+                            else
+                            {
+                                failures.Add($"{who}: HandlesThingDef(rescue statue) threw {DescribeException(ex)}, but "
+                                    + (controlEx == null ? "SculptureLarge did not throw" : $"SculptureLarge threw a different {controlEx.GetType().Name}"));
+                            }
                         }
                     }
                 }
 
-                ctx.Attach("trader-kinds-checked", $"{kinds.Count} trader kind(s), {generatorsChecked} stock generator(s) checked");
+                ctx.Attach("trader-kinds-checked", $"{kinds.Count} trader kind(s); {generatorsChecked} generator(s) checked without a throw; {skipped.Count} skipped");
+                if (skipped.Count > 0)
+                {
+                    ctx.Attach("trader-kinds-skipped", string.Join("\n", skipped));
+                }
+
                 ctx.Assert(failures.Count == 0, "expected no trader kind to trade or stock the rescue statue; found: " + string.Join("; ", failures));
-                ctx.Require(steelHandled, "no trader kind has a stock generator that handles Steel, so the generator check can't be trusted");
+                ctx.Require(generatorsChecked > 0, "no stock generator could be checked without a throw, so this check would pass for nothing");
+                ctx.Require(steelHandled, "no generator that can be checked handles Steel, so the generator check can't be trusted");
             });
         }
 
@@ -352,61 +380,6 @@ namespace RescueStatue.Steps
             ctx.Assert(stage.labelKey == StageLabelKeys[index],
                 $"expected stage index {index} to be \"{stageName}\" with labelKey {StageLabelKeys[index]}; its labelKey is {stage.labelKey ?? "(none)"} (stage table out of order?)");
             return stage;
-        }
-
-        /// <summary>Diagnostic only, never a pass condition: which defs make StockGenerator_Tomes.HandlesThingDef
-        /// throw, and which list fields of the statue are null (compared with a vanilla sculpture).</summary>
-        private static void AttachTomesDiagnostic(PickleContext ctx, ThingDef statue)
-        {
-            var sb = new System.Text.StringBuilder();
-            var tomes = new StockGenerator_Tomes();
-            foreach (string name in new[] { "RescueStatue", "SculptureLarge", "SculptureSmall", "Wall", "Table1x2c", "Silver", "Steel" })
-            {
-                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
-                if (def == null)
-                {
-                    sb.AppendLine($"{name}: no such def");
-                    continue;
-                }
-
-                string result;
-                try
-                {
-                    result = "returns " + tomes.HandlesThingDef(def);
-                }
-                catch (Exception ex)
-                {
-                    result = "THROWS " + DescribeException(ex);
-                }
-
-                sb.AppendLine($"StockGenerator_Tomes.HandlesThingDef({name}): {result}");
-            }
-
-            foreach (string name in new[] { "RescueStatue", "SculptureLarge", "Wall" })
-            {
-                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
-                if (def == null)
-                {
-                    continue;
-                }
-
-                string FieldState(string label, System.Collections.IEnumerable list) => list == null ? label + "=NULL" : label + "=" + list.Cast<object>().Count();
-                sb.AppendLine($"{name} lists: tradeability={def.tradeability}, "
-                    + FieldState("tradeTags", def.tradeTags) + ", "
-                    + FieldState("thingSetMakerTags", def.thingSetMakerTags) + ", "
-                    + FieldState("thingCategories", def.thingCategories) + ", "
-                    + FieldState("comps", def.comps) + ", "
-                    + FieldState("weaponTags", def.weaponTags) + ", "
-                    + FieldState("apparel.tags", def.apparel?.tags) + ", "
-                    + FieldState("stuffCategories", def.stuffCategories) + ", "
-                    + FieldState("costList", def.costList) + ", "
-                    + FieldState("placeWorkers", def.placeWorkers) + ", "
-                    + FieldState("modExtensions", def.modExtensions) + ", "
-                    + $"recipeMaker={(def.recipeMaker == null ? "NULL" : "set")}, building={(def.building == null ? "NULL" : "set")}, "
-                    + $"category={def.category}, techLevel={def.techLevel}");
-            }
-
-            ctx.Attach("tomes-diagnostic", sb.ToString());
         }
 
         private static string DescribeException(Exception ex)
