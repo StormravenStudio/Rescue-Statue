@@ -169,16 +169,15 @@ namespace RescueStatue.Steps
             BuildResult result = await MasterBuild.BuildMap(ctx);
             string summary = result.Summary;
 
+            // A unique name, so a file left behind by an earlier build is never deleted or reused.
+            string buildSaveName = MasterMap.BuildSaveName + "-" + Guid.NewGuid().ToString("N");
             string savePath = await OnMain(() =>
             {
-                string path = GenFilePaths.FilePathForSavedGame(MasterMap.BuildSaveName);
+                string path = GenFilePaths.FilePathForSavedGame(buildSaveName);
                 ctx.Require(!MasterMap.IsUnder(path, env.FixturesDir), $"the game's save list {path} is inside the fixtures folder; refusing to save there");
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
+                ctx.Require(!File.Exists(path), $"the save {path} already exists; refusing to overwrite it");
 
-                GameDataSaveLoader.SaveGame(MasterMap.BuildSaveName);
+                GameDataSaveLoader.SaveGame(buildSaveName);
                 return path;
             });
 

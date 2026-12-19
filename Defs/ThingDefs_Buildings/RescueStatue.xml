@@ -103,6 +103,7 @@
     </placeWorkers>
     <modExtensions>
       <li Class="RescueStatue.RescueStatueExtension">
+        <!-- Informational only: the check runs on TickRare (every 250 ticks), so changing this has no effect. -->
         <checkIntervalTicks>250</checkIntervalTicks>
         <healthThreshold>0.10</healthThreshold>
         <bleedOutHoursThreshold>2</bleedOutHoursThreshold>

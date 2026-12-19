@@ -32,7 +32,7 @@ Written by the QA Analyst before any code. Test files:
 | US4-5 | "US4-5 - a newly finished statue…" (texture path); the art is manual (M6) |
 | US5-1 to US5-5 | one "US5-n" scenario each (US5-5 = save and reload) |
 | US6-1 to US6-7 | one "US6-n" scenario each, plus a real hauling scenario for US6-2 (@slow) and a second US6-7; defs file: 4 stages, upgrade costs (FR-021), hauling job def; looks manual (M7) |
-| Edge cases | not rescued twice; 2-tile skip at 1/2/3 cells; manual within 2 tiles; touching cells taken by pawns; walls with one gap; fully walled in; carried pawn; dies before the check; packed up and reinstalled; deconstruct refund; delivered materials dropped when destroyed; always lands on a standable cell |
+| Edge cases | not rescued twice; 2-tile skip at 1/2/3 cells; manual within 2 tiles; touching cells taken by pawns; walls with one gap; fully walled in; carried pawn; dies before the check; packed up and reinstalled; packed up and reinstalled with an upgrade part-delivered (FR-025, added 2026-12-19); deconstruct refund; delivered materials dropped when destroyed; always lands on a standable cell |
 | Other map, added to an existing save | manual (M5, M10). Mental state not tested |
 | SC-001 | loads-cleanly.feature (with Ideology); without Ideology manual (M12) |
 | SC-009 | manual (M9) |

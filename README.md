@@ -21,9 +21,9 @@ Status: in development.
 ## What it does
 
 - Auto mode: every so often the statue checks the map and rescues anyone
-  critically hurt (health below 10%, or bleeding out soon). Manual mode: you
+  critically hurt (10% health or less, or bleeding out soon). Manual mode: you
   pick who to rescue with the statue's Rescue button.
-- Colonists, slaves (with Ideology) and colony animals each have a toggle.
+- Slaves (with Ideology) and colony animals each have a toggle for auto mode; colonists are always rescued.
 - Pawns land on a free, walkable cell next to the statue. If the statue is
   walled in, nobody is rescued and no charge is spent.
 - Charges recharge over time. Upgrades (silver, gold, jade) are delivered to the

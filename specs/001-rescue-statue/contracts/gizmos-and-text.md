@@ -2,6 +2,7 @@
 
 Everything the player sees. All text goes through Keyed strings in
 `Languages/English/Keyed/RescueStatue.xml`, with no hard-coded English in C#.
+Exemption: dev-mode-only text (the "DEV: ..." gizmo) stays hard-coded, as in vanilla.
 
 ## Gizmos (`Building_RescueStatue.GetGizmos`, after `base.GetGizmos()`)
 

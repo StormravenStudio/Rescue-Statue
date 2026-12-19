@@ -28,7 +28,7 @@ The customer reviewed the plain-language list of what the mod will do and confir
 2. The statue is 2×2, and rescued pawns land on a free spot next to it: **confirmed**.
 3. The rescue ability only shows in manual mode: **confirmed**.
 4. A pawn being carried is not rescued until they are put down: **confirmed**.
-5. Auto mode skips pawns already in a bed or already by the statue; manual mode can still pick pawns in beds: **confirmed**, and she added that "bed" means **anything that counts as a bed**: beds, hospital beds, sleeping spots, and animal beds and animal sleeping spots. Recorded in FR-009, the edge cases and User Story 3, scenario 9.
+5. Auto mode skips pawns already in a bed or already by the statue; manual mode can still pick pawns in beds: **confirmed**, and the customer added that "bed" means **anything that counts as a bed**: beds, hospital beds, sleeping spots, and animal beds and animal sleeping spots. Recorded in FR-009, the edge cases and User Story 3, scenario 9.
 
 ### Owner decision 2026-12-18 21:50 (testing)
 
@@ -83,7 +83,7 @@ The player switches the statue to manual mode. When someone goes down, the playe
 
 The statue only saves the colony's own people: colonists, slaves and colony animals. Two toggles on the statue let the player stop auto mode from spending charges on slaves or on colony animals. Manual mode ignores the toggles.
 
-**Why this priority**: Needed for the rules the customer approved, including her sign-off request for the toggles, but stories 1 and 2 already deliver value with colonists alone.
+**Why this priority**: Needed for the rules the customer approved, including the customer's sign-off request for the toggles, but stories 1 and 2 already deliver value with colonists alone.
 
 **Independent Test**: With each pawn type downed at low health, check which ones auto mode rescues with each toggle on and off, and that manual mode can pick slaves and colony animals with both toggles off.
 
@@ -268,7 +268,7 @@ These fill the gaps the PRD (section 9) left to us. Items marked **(scenario rev
 - **Upgrade grants a charge**: "+1 charge" means a higher maximum and one extra charge right away.
 - **Cooldown change on upgrade**: recharge time already passed carries over to the new, shorter cooldown.
 - **Refunds (we decide)**: deconstructing the statue returns materials at the game's normal deconstruction rate, counting installed upgrades' materials as part of its cost. A destroyed statue returns what any destroyed building does.
-- **Mod options**: none in v1. The numbers live in the mod's data files so they're easy to change later; we'll ask the customer only if she wants in-game options.
+- **Mod options**: none in v1. The numbers live in the mod's data files so they're easy to change later; we'll ask the customer only if they want in-game options.
 - **"500 stone (any kind)"** means 500 stone blocks of one stone type, which affects the statue's beauty and hit points like other sculptures but not its look, which is set by the upgrade stage.
 - **Quality**: the statue gets a quality like any sculpture; it only affects beauty.
 - **Auto checks** happen every 250 game ticks (about 4 seconds at normal speed) rather than every moment, to keep the game fast. 5 seconds is the most a pawn waits.

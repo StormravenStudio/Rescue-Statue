@@ -714,6 +714,24 @@ Feature: Rescue Statue
     Then "Ana" is next to the statue
     And the statue has 0 of 3 charges
 
+  @edge @us5 @us6 @fr-025 @master-save
+  Scenario: Edge - packing up and reinstalling keeps the upgrade in progress and the materials delivered so far (FR-025)
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 50 "Gold" is delivered to the statue
+    Then the statue has the "gold" upgrade pending
+    And the statue still needs 150 "Gold"
+    When the statue is packed up
+    And the packed-up statue is reinstalled at (100, 100)
+    Then the statue is at the "silver" stage
+    And the statue has the "gold" upgrade pending
+    And the statue still needs 150 "Gold"
+    And the statue's info shows "still needs 150 gold"
+    # nothing was dropped or lost along the way; cancelling hands back exactly the 50 delivered
+    When I press the statue's "Cancel upgrade" button
+    Then the statue has no upgrade pending
+    And 50 "Gold" lie on the ground near the statue's spot
+
   @edge @us6 @master-save
   Scenario: Edge - deconstructing returns the normal share of the base cost and of installed upgrades
     Given the statue has been upgraded to "silver"

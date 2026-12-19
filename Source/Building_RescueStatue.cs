@@ -280,8 +280,8 @@ namespace RescueStatue
             {
                 yield return new Command_Action
                 {
-                    defaultLabel = "Dev: refill / empty charges",
-                    defaultDesc = "Dev mode only. Sets the charges to the maximum, or to 0 when already full.",
+                    defaultLabel = "DEV: Refill / empty charges",
+                    defaultDesc = "DEV: Sets the charges to the maximum, or to 0 when already full.",
                     action = () => DebugSetCharges(charges >= MaxCharges ? 0 : MaxCharges),
                 };
             }
@@ -480,7 +480,12 @@ namespace RescueStatue
             {
                 foreach (ThingDefCountClass cost in st.upgradeCost)
                 {
-                    parts.Add(cost.count + " " + cost.thingDef.label);
+                    if (cost.thingDef == null)
+                    {
+                        continue;
+                    }
+
+                    parts.Add("RescueStatue_CostLine".Translate(cost.count, cost.thingDef.label).Resolve());
                 }
             }
 
@@ -496,9 +501,9 @@ namespace RescueStatue
                 foreach (ThingDefCountClass cost in st.upgradeCost)
                 {
                     int left = StillNeeded(cost.thingDef);
-                    if (left > 0)
+                    if (cost.thingDef != null && left > 0)
                     {
-                        parts.Add(left + " " + cost.thingDef.label);
+                        parts.Add("RescueStatue_CostLine".Translate(left, cost.thingDef.label).Resolve());
                     }
                 }
             }
@@ -531,7 +536,39 @@ namespace RescueStatue
                 }
             }
 
-            innerContainer.ClearAndDestroyContents();
+            // Use up exactly the cost; anything extra goes next to the statue.
+            foreach (ThingDefCountClass cost in pending.upgradeCost)
+            {
+                if (cost.thingDef == null)
+                {
+                    continue;
+                }
+
+                int toTake = cost.count;
+                while (toTake > 0)
+                {
+                    Thing held = null;
+                    for (int i = 0; i < innerContainer.Count; i++)
+                    {
+                        if (innerContainer[i].def == cost.thingDef)
+                        {
+                            held = innerContainer[i];
+                            break;
+                        }
+                    }
+
+                    if (held == null)
+                    {
+                        break;
+                    }
+
+                    Thing taken = innerContainer.Take(held, Mathf.Min(toTake, held.stackCount));
+                    toTake -= taken.stackCount;
+                    taken.Destroy();
+                }
+            }
+
+            DropDeliveredMaterials();
             stage = pendingStage;
             pendingStage = -1;
             charges = Mathf.Min(charges + 1, MaxCharges);
@@ -635,6 +672,11 @@ namespace RescueStatue
 
                 foreach (ThingDefCountClass cost in ext.stages[i].upgradeCost)
                 {
+                    if (cost.thingDef == null)
+                    {
+                        continue;
+                    }
+
                     int amount = GenMath.RoundRandom(cost.count * def.resourcesFractionWhenDeconstructed);
                     while (amount > 0)
                     {

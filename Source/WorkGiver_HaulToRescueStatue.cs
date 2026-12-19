@@ -54,6 +54,7 @@ namespace RescueStatue
             return t is Building_RescueStatue statue
                 && statue.Spawned
                 && statue.PendingStage != -1
+                && t.Faction == pawn.Faction
                 && !t.IsForbidden(pawn)
                 && !t.IsBurning()
                 && pawn.CanReserve(t, 1, -1, null, forced)

@@ -3,6 +3,7 @@
 
   <!-- Messages -->
   <RescueStatue_Rescued>{0} was pulled to safety by the Rescue Statue.</RescueStatue_Rescued>
+  <RescueStatue_CostLine>{0} {1}</RescueStatue_CostLine>
   <RescueStatue_UpgradeInstalled>The Rescue Statue has been upgraded: {0}.</RescueStatue_UpgradeInstalled>
   <RescueStatue_OnePerMap>Only one Rescue Statue can stand on each map.</RescueStatue_OnePerMap>
   <RescueStatue_NoCharges>No charges left. Next charge in {0}.</RescueStatue_NoCharges>

@@ -85,8 +85,8 @@ The developer should still confirm signatures when compiling.
 - **Literal reading, flagged to the owner**: the approved list is "colonists, slaves, colony
   animals". So **colony mechanoids** (Biotech, `IsColonyMech`) and **ghouls/mutants**
   (Anomaly, `IsMutant`) are **not eligible**. Neither shows up in the PRD or in the
-  customer's answers. This adds nothing and keeps to the scope she approved. If she wants
-  them later, it's a one-line change and a question for her.
+  customer's answers. This adds nothing and keeps to the scope the customer approved. If they want
+  them later, it's a one-line change and a question for the customer.
 - **Alternatives**: `pawn.Faction == OfPlayer` for everyone. That pulls in mechs and ghouls,
   which goes past the approved scope; rejected.
 

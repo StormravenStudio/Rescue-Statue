@@ -203,7 +203,7 @@ description: "Task list for Rescue Statue (spec 001)"
 - [ ] T052 (DEFERRED. Placeholders kept: final art waits for the owner's decision on the customer's look change (2026-12-18)) [P] Replace the placeholder textures from T013 with finished original art for the four stages (brown tree; silver tree; silver with gold lines; silver with gold lines and green swirls) and the seven gizmo icons, if the developer can produce them; otherwise keep the placeholders and list "final art" as an open item in the phase report for the owner. No assets from the game or other mods.
 - [x] T053 [P] Update `README.md` with what the mod does, requirements (RimWorld 1.7, Harmony; Ideology optional) and the build command from quickstart.md.
 - [ ] T054 Run the full suite (quickstart.md, "Run the tests") in the studio run (Ideology on; without Ideology is manual M11/M12): every scenario in `loads-cleanly.feature` and `rescue-statue.feature` passes with 0 console errors and warnings (SC-001). Record results here.
-- [x] T055 (result 2026-12-19: Assemblies/RescueStatue.dll has no Pickle or test-class reference; Patches/ holds only .gitkeep; Source keeps only the public hooks plan.md allows, RunAutoCheck and SetCharges) Check the shipped DLL has no reference to Pickle and no test-only code (plan.md, Structure Decision), and that `Patches/` is still empty.
+- [x] T055 (result 2026-12-19: Assemblies/RescueStatue.dll has no Pickle or test-class reference; Patches/ holds only .gitkeep; Source keeps only the public hooks plan.md allows, DoAutoCheck and DebugSetCharges) Check the shipped DLL has no reference to Pickle and no test-only code (plan.md, Structure Decision), and that `Patches/` is still empty.
 
 ---
 
