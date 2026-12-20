@@ -44,12 +44,12 @@ namespace RescueStatue
 
         /// <summary>
         /// The spot numbers for a count of ready charges. Below 0 gives none; above 5 gives the
-        /// 5-spot result. A new array each call, so callers can't change the table.
+        /// 5-spot result. The shared table row, not a copy (it is read every frame): callers must not change it.
         /// </summary>
         public static int[] SpotsFor(int readyCharges)
         {
             int n = readyCharges < 0 ? 0 : (readyCharges > SpotCount ? SpotCount : readyCharges);
-            return (int[])Order[n].Clone();
+            return Order[n];
         }
 
         /// <summary>The offset of a spot from the picture's centre, as a fraction of the draw size.</summary>

@@ -60,7 +60,7 @@ namespace RescueStatue
                 && t.Faction == pawn.Faction
                 && !t.IsForbidden(pawn)
                 && !t.IsBurning()
-                && pawn.CanReserve(t, 1, -1, null, forced);
+                && pawn.CanReserveAndReach(t, PathEndMode.Touch, pawn.NormalMaxDanger(), 1, -1, null, forced);
         }
 
         public override Job JobOnThing(Pawn pawn, Thing t, bool forced = false)

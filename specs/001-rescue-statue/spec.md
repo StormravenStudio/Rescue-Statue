@@ -212,8 +212,8 @@ The player can upgrade the statue three times, in order: silver, then gold, then
 - **FR-001**: The statue MUST be craftable at the sculptor's table with no research, by a colonist with Artistic 7 or higher, for 500 stone blocks (any kind), 500 silver and 50 jade.
 - **FR-002**: Only one statue MAY stand on each map. Placing a second one (new or reinstalled) on the same map MUST be refused with a clear message. Different maps each allow one.
 - **FR-003**: A newly finished statue MUST start with full charges (2), auto mode, both toggles on, and the brown tree look.
-- **FR-030** *(C1, 2026-12-19)*: The installed statue MUST draw one blue wisp per ready charge (0 to the number of unlocked charges, at most 5) at the branch-tip spots in the fill order given in the Clarifications for C1, and nothing for used or locked charges. The count MUST follow the ready charges at once after a rescue, a recharge, an upgrade that unlocks a charge, saving and loading, and reinstalling. A packed-up (minified) statue draws none. The wisps flicker gently and MUST NOT change any rescue, charge or upgrade behaviour.
 - **FR-029** *(C4, 2026-12-19)*: The statue MUST NOT be sellable to any trader (visitors, trade caravans, orbital trade ships, or from the player's caravan at another settlement), installed at any stage or packed up, and no trader's stock MAY ever include one. Its market value does not change.
+- **FR-030** *(C1, 2026-12-19)*: The installed statue MUST draw one blue wisp per ready charge (0 to the number of unlocked charges, at most 5) at the branch-tip spots in the fill order given in the Clarifications for C1, and nothing for used or locked charges. The count MUST follow the ready charges at once after a rescue, a recharge, an upgrade that unlocks a charge, saving and loading, and reinstalling. A packed-up (minified) statue draws none. The wisps flicker gently and MUST NOT change any rescue, charge or upgrade behaviour.
 
 **Eligibility**
 

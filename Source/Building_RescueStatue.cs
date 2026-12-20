@@ -765,10 +765,13 @@ namespace RescueStatue
         /// </summary>
         public IReadOnlyList<int> WispSpotIndices => Spawned ? WispSpots.SpotsFor(charges) : System.Array.Empty<int>();
 
-        /// <summary>Draws the building's own picture (map mesh) and, on top, the wisps.</summary>
+        /// <summary>
+        /// Real-time drawing: only the wisps. The def uses MapMeshAndRealTime, and the statue's own
+        /// picture is already printed into the map mesh (Print uses the Graphic property above), so
+        /// calling base.DrawAt would draw it a second time.
+        /// </summary>
         protected override void DrawAt(Vector3 drawLoc, bool flip = false)
         {
-            base.DrawAt(drawLoc, flip);
             DrawWisps(drawLoc);
         }
 
