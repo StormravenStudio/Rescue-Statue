@@ -54,6 +54,10 @@ Feature: Rescue Statue - building rules and stage table (no save needed)
     Then the rescue statue still has a market value above 0 silver
 
   # Deterministic stock check: every TraderKindDef in the loaded game (vanilla, DLC and other mods).
+  # Generators that throw with no game loaded (vanilla StockGenerator_Tomes does, for any def) are
+  # skipped and listed in the report when a control def throws the same way; the live 20x stock
+  # scenario in rescue-statue.feature covers them in a real game. A throw only for the statue, or any
+  # generator saying yes to it, still fails. See qa-report.md, "C4".
   @us4 @c4 @no-fixture
   Scenario: US4-7 - FR-029 - no trader kind in the game will trade or stock the rescue statue
     Then no trader kind in the game will trade the rescue statue
