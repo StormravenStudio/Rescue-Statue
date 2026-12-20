@@ -101,6 +101,25 @@ Feature: Rescue Statue - building rules and stage table (no save needed)
     And the rescue statue's upgrade work giver is for Construction work and needs Manipulation
 
   # ---------------------------------------------------------------------------------------------
+  # C1 (FR-030) - the wisp fill order, as a pure table (no save). The same function the statue's
+  # drawing uses (WispSpots.SpotsFor(readyCharges)) is asked for each count. Spots in left-to-right
+  # order: far left, upper left, top centre, upper right, far right. Filter: -Filter "@c1"
+  # ---------------------------------------------------------------------------------------------
+  @us5 @c1 @no-fixture
+  Scenario: FR-030 - the wisp fill order for 0 to 5 ready charges is the approved one
+    Then the wisp spots for 0 ready charges are ""
+    And the wisp spots for 1 ready charges are "top centre"
+    And the wisp spots for 2 ready charges are "upper left, upper right"
+    And the wisp spots for 3 ready charges are "top centre, upper left, upper right"
+    And the wisp spots for 4 ready charges are "far left, upper left, upper right, far right"
+    And the wisp spots for 5 ready charges are "far left, upper left, top centre, upper right, far right"
+
+  @us5 @c1 @edge @no-fixture
+  Scenario: FR-030 - every fill order step is symmetrical, and there are never more wisps than the 5 spots
+    Then the wisp spots for every count from 0 to 5 are symmetrical left to right
+    And the wisp spots for 6 ready charges are the same as for 5
+
+  # ---------------------------------------------------------------------------------------------
   # User Story 6 - Upgrading the statue (FR-022): the hauling job's def
   # Moved here from loads-cleanly.feature: the def only exists once T046 is built, so this runs
   # with the US6 scenarios (T050), not with T014. Pickle's stock step, nothing to implement.

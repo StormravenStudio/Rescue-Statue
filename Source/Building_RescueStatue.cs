@@ -753,6 +753,51 @@ namespace RescueStatue
         }
 
         // ---------------------------------------------------------------------------------
+        // Charge wisps (FR-030): drawing only
+        // ---------------------------------------------------------------------------------
+
+        /// <summary>Size of a wisp in world cells, before the flicker.</summary>
+        private const float WispSize = 0.5f;
+
+        /// <summary>
+        /// The spots a wisp is drawn at right now (see <see cref="WispSpots"/>): one per ready charge,
+        /// none when the statue is not on a map (packed up, in a caravan). The drawing loops over this.
+        /// </summary>
+        public IReadOnlyList<int> WispSpotIndices => Spawned ? WispSpots.SpotsFor(charges) : System.Array.Empty<int>();
+
+        /// <summary>Draws the building's own picture (map mesh) and, on top, the wisps.</summary>
+        protected override void DrawAt(Vector3 drawLoc, bool flip = false)
+        {
+            base.DrawAt(drawLoc, flip);
+            DrawWisps(drawLoc);
+        }
+
+        private void DrawWisps(Vector3 drawLoc)
+        {
+            IReadOnlyList<int> spots = WispSpotIndices;
+            if (spots.Count == 0)
+            {
+                return;
+            }
+
+            Vector2 drawSize = def.graphicData?.drawSize ?? new Vector2(2.6f, 2.6f);
+            float y = AltitudeLayer.BuildingOnTop.AltitudeFor();
+            float time = Time.time;
+            for (int i = 0; i < spots.Count; i++)
+            {
+                int spot = spots[i];
+                Vector2 offset = WispSpots.OffsetOf(spot);
+
+                // A slow size change, a different phase and speed for each spot.
+                float wave = Mathf.Sin((time * (1.7f + 0.23f * spot)) + (spot * 1.9f));
+                float scale = WispSize * (1f + 0.10f * wave);
+                var pos = new Vector3(drawLoc.x + (offset.x * drawSize.x), y, drawLoc.z + (offset.y * drawSize.y));
+                var matrix = Matrix4x4.TRS(pos, Quaternion.identity, new Vector3(scale, 1f, scale));
+                Graphics.DrawMesh(MeshPool.plane10, matrix, RescueStatueTex.Wisp, 0);
+            }
+        }
+
+        // ---------------------------------------------------------------------------------
         // Destroy / deconstruct (FR-022)
         // ---------------------------------------------------------------------------------
 

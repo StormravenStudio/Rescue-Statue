@@ -267,6 +267,64 @@ Reused steps: `the statue is at the {string} stage`, `the statue has been upgrad
 
 **Assumptions to confirm:** (a) an installed building is never in a real trade window anyway, so its test covers the game's own check, not a window listing; (b) the trade-window listing itself (trade beacon plus `TradeDeal`) is manual (M22), because building a trade session in an unattended run is fragile; (c) the "caravan" trader can be a pawn trader if a settlement can't be made.
 
+## C1 (2026-12-19): charge wisps, coverage and new steps
+
+Tests: `@c1` scenarios in `rescue-statue.feature` (17, master save), `rescue-statue-defs.feature` (2, no save), `loads-cleanly.feature` (1, texture `RescueStatue_Wisp`). Filter `-Filter c1`. No pixels are tested: the scenarios ask the statue which spots it draws wisps at, through a read-only accessor that the drawing code itself must use (so a test passes only if the drawing follows it). Looks and flicker are manual.
+
+| Spec (FR-030 / C1) | Test |
+|---|---|
+| Fill order 1 to 5 (pure table) | defs "the wisp fill order for 0 to 5 ready charges is the approved one"; "symmetrical ... never more than 5 spots" |
+| Count = ready charges, built 0-2 | live "built stage (2 charges): 0, 1 and 2 ..." |
+| Count = ready charges, silver 0-3, gold 0-4, jade 0-5, exact spots per count | live "silver / gold / jade stage ..." |
+| Same five spots at every stage | live "the same ready-charge count uses the same spots at every upgrade stage" |
+| Nothing for locked charges | live "a locked charge shows no wisp" |
+| Nothing for used charges, after a rescue | live "after a rescue the wisp count drops by one" (jade 5 to 4), "the last charge spent leaves no wisps" |
+| After a recharge | live "a recharge brings a wisp back, one at a time" |
+| After an upgrade unlocking a charge | live "an upgrade that unlocks a charge adds a wisp at once"; "a part-done upgrade changes no wisps" |
+| Save and load | live "saving and loading keeps the wisps" (3 of 4), "... with no ready charges still shows none" |
+| Packed up draws none; minify and reinstall | live "a packed-up statue draws no wisps, and the reinstalled statue shows ... again", "... all its charges ready ..." |
+| No logic change, no draw errors | live "drawing ... 60 times changes no charge, cooldown or recharge progress and logs no error"; "draws without errors at every count" (the existing rescue, recharge and upgrade scenarios are unchanged and must still pass) |
+| Texture exists | loads-cleanly "the charge wisp has its texture" |
+| Blue, bright core, soft glow, flicker, look at the tips, layering | manual M28-M33 |
+
+**Accessors the developer must provide** (read-only, used by the drawing code itself):
+- `Building_RescueStatue.WispSpotIndices`: `IReadOnlyList<int>` (or `int[]`) of the spots currently drawn. Spot numbers left to right: 0 = far left, 1 = upper left, 2 = top centre, 3 = upper right, 4 = far right. It is computed from the ready `Charges` and returns an empty list when the statue is not spawned (packed up, in a caravan). The order of the list does not matter to the tests (compared as a set).
+- `WispSpots.SpotsFor(int readyCharges)`: static, no game needed, returns the spot indices for a count. Clamps below 0 to none and above 5 to the 5-spot result. `WispSpotIndices` must be `SpotsFor(Charges)` while spawned, and the draw code must loop over `WispSpotIndices`, not keep its own copy. (If the class or names differ, tell QA; the steps below are the only place that reads them.)
+- A way to run the statue's draw path in a test: `DrawAt(Vector3 drawLoc, bool flip)` (the normal override) is enough. If wisps are drawn from elsewhere (for example `Print` or a map component), say so.
+
+**New custom steps** (all game access inside `OnMain`; the file `Pickle/Steps/WispSteps.cs` is suggested):
+
+*Defs, no save:*
+- `the wisp spots for {int} ready charges are {string}`: the second text is a comma-separated list of spot names (`far left`, `upper left`, `top centre`, `upper right`, `far right`; case-insensitive; an unknown name is a setup error), empty text means none. Compare `WispSpots.SpotsFor(n)` with it as a set; fail naming expected and actual spots. Also fail on a duplicate index.
+- `the wisp spots for every count from 0 to 5 are symmetrical left to right`: for each n, spot 0 is present iff spot 4 is, and spot 1 iff spot 3.
+- `the wisp spots for {int} ready charges are the same as for {int}`: `SpotsFor(6)` equals `SpotsFor(5)` (clamp).
+
+*Live, master save:*
+- `the statue shows {int} wisps`: `WispSpotIndices.Count == n` (the text says "wisps" for 1 too). Also fail if `WispSpotIndices.Count != Charges` while spawned (the count must always equal the ready charges, whatever else the scenario checks).
+- `the statue shows no wisps`: count 0.
+- `the statue's wisps are at {string}`: same name list as above; `WispSpotIndices` equals it as a set (no duplicates, nothing extra). Must also equal `WispSpots.SpotsFor(Charges)`.
+- `the statue's wisps do not include {string}`: the one spot name is not in `WispSpotIndices`.
+- `the packed-up statue shows no wisps`: `TestState.Of(ctx).StatueMinified` (set by "the statue is packed up"; none is a setup error); its `InnerThing` is a `Building_RescueStatue` that is not spawned; `WispSpotIndices` is empty. Also assert the statue is not found spawned on the map.
+- `the statue is drawn {int} times without errors`: start a log capture (`LogRule`, as the load steps do), call `DrawAt(statue.DrawPos, false)` n times, fail if any error is logged (warnings involving Rescue Statue count too, per the log rule). Call only on the main thread inside `OnMain`. If `DrawAt` can't run in an unattended run (needs a camera or a draw phase), tell QA: this step and its two scenarios become manual M33.
+
+**Fixtures:** none new (master save only).
+
+**Assumptions to confirm / ambiguities:**
+1. The spec does not name the spot indices or an accessor; the names above are QA's proposal. The developer may rename them, but the steps then change with them.
+2. Spec says "at most 5" and "0 to the number of unlocked charges": a statue can never hold more ready charges than its maximum, so "6 ready charges" is only the pure function's clamp. If the developer prefers no clamp (a throw or a null), tell QA and the one defs scenario "same as for 5" is dropped.
+3. The upgrade scenarios use the C3 flow: delivering materials alone changes no wisp; the +1 ready charge (and its wisp) comes when the upgrade work is done (existing scenario US6-6 says 1 of 2, then 2 of 3).
+4. The M-numbers: the request said "after M21", but M22 to M27 are already used by C4, so the C1 manual checks start at M28.
+5. The statue's own tick, rescue, recharge and upgrade code is not touched by C1, so the existing scenarios are the "no logic change" proof; the new ones add a draw-only check on charges, recharge progress and cooldown.
+
+### C1 manual checks (charge wisps, 2026-12-19)
+
+28. **M28** Look at a new statue with 2 charges: two blue wisps hang at the upper left and upper right branch tips. They are teardrops of blue flame with a bright core and a soft glow, plain blue, not white or green. The tree stays easy to see behind them.
+29. **M29** Step through the counts at jade (dev mode: the "set charges" gizmo, or use charges and recharge): 1 = top centre only; 2 = upper left and upper right; 3 = top centre plus those two; 4 = upper left, upper right, far left, far right; 5 = all five. At every count the picture looks balanced left to right, and it looks the same at silver, gold and jade (same five spots on the tree and ring).
+30. **M30** The wisps flicker gently (slow size or brightness change, not a strobe) and the flicker is not identical for every wisp. Zoom in and out: they stay attached to the branch tips and scale with the statue. They draw above the tree and below the colonists and the selection box. Rotate the statue's facing if it can rotate: the wisps stay in the right place (or the statue doesn't rotate).
+31. **M31** Use a charge (rescue a downed colonist): one wisp disappears at once. After the cooldown one comes back. Select the statue before and after: the number of wisps equals "Charges: N / M" in the info panel.
+32. **M32** Pack the statue up (minify): no wisps on the packed-up item on the ground, in the stockpile or in the caravan. Reinstall it: the wisps for its ready charges are back. Save and load: same count after load. Upgrade silver: the new wisp appears when the work finishes, not when the materials arrive.
+33. **M33** Night and day, and with many pawns on screen: the wisps stay visible (glow reads at night) and the game doesn't slow down. Dev log shows no errors while the statue is on screen (if the draw steps could not run in the test, also leave the statue on screen for a minute at each charge count).
+
 ## C3 (2026-12-19): coverage, new steps and decisions
 
 Tests: `@c3` scenarios in `rescue-statue.feature` (filter `-Filter c3`), three `@c3` scenarios in `rescue-statue-defs.feature`, `loads-cleanly.feature` (JobDef `RescueStatue_DoUpgradeWork`, text key `RescueStatue_Inspect_UpgradeWork`).

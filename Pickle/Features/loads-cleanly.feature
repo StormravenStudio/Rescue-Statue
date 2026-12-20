@@ -39,6 +39,11 @@ Feature: Rescue Statue loads cleanly
     And the texture "Things/Building/RescueStatue/RescueStatue_Gold" exists
     And the texture "Things/Building/RescueStatue/RescueStatue_Jade" exists
 
+  # C1 (FR-030): the charge wisp's one picture.
+  @smoke @c1
+  Scenario: the charge wisp has its texture
+    Then the texture "Things/Building/RescueStatue/RescueStatue_Wisp" exists
+
   @smoke
   Scenario: every player-facing text key exists
     Then the text key "RescueStatue_Rescued" exists

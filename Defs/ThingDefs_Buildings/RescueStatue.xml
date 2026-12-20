@@ -8,6 +8,8 @@
     <thingClass>RescueStatue.Building_RescueStatue</thingClass>
     <size>(2,2)</size>
     <tickerType>Rare</tickerType>
+    <!-- C1: the charge wisps are drawn every frame, on top of the picture in the map mesh. -->
+    <drawerType>MapMeshAndRealTime</drawerType>
     <castEdgeShadows>true</castEdgeShadows>
     <graphicData>
       <graphicClass>Graphic_Single</graphicClass>

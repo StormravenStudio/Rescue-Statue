@@ -681,6 +681,221 @@ Feature: Rescue Statue
   Scenario: US4-7 - FR-029 - generating the stock of every trader kind 20 times never produces a rescue statue
     Then generating the stock of every trader kind 20 times never produces a rescue statue
 
+  # ---------------------------------------------------------------------------------------------
+  # C1 (FR-030): one blue wisp per ready charge, drawn over the statue at the branch tips.
+  # Pixels are not tested. The tests ask the statue which spots it draws wisps at, through a
+  # read-only accessor that the drawing code itself uses (Building_RescueStatue.WispSpotIndices,
+  # spot 0 = far left, 1 = upper left, 2 = top centre, 3 = upper right, 4 = far right; empty when
+  # the statue is not spawned, e.g. packed up). Spots are named in the steps, in that order.
+  # Fill order: 1 = top centre; 2 = upper left + upper right; 3 = top centre + upper left + upper
+  # right; 4 = upper left, upper right, far left, far right; 5 = all. The pure fill-order table
+  # is also checked without a save in rescue-statue-defs.feature. Looks and flicker: manual M28-M33.
+  # Filter: -Filter "@c1"
+  # ---------------------------------------------------------------------------------------------
+  @us5 @c1 @master-save
+  Scenario: FR-030 - built stage (2 charges): 0, 1 and 2 ready charges show 0, 1 and 2 wisps in the approved spots
+    Then the statue has 2 of 2 charges
+    And the statue shows 2 wisps
+    And the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue shows 1 wisps
+    And the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - silver stage (3 charges): 0 to 3 ready charges show that many wisps in the approved spots
+    Given the statue has been upgraded to "silver"
+    Then the statue has 3 of 3 charges
+    And the statue shows 3 wisps
+    And the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue's charges are set to 2
+    Then the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - gold stage (4 charges): 0 to 4 ready charges show that many wisps in the approved spots
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    Then the statue has 4 of 4 charges
+    And the statue shows 4 wisps
+    And the statue's wisps are at "far left, upper left, upper right, far right"
+    Given the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue's charges are set to 2
+    Then the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - jade stage (5 charges): 0 to 5 ready charges show that many wisps in the approved spots
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    Then the statue has 5 of 5 charges
+    And the statue shows 5 wisps
+    And the statue's wisps are at "far left, upper left, top centre, upper right, far right"
+    Given the statue's charges are set to 4
+    Then the statue's wisps are at "far left, upper left, upper right, far right"
+    Given the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue's charges are set to 2
+    Then the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  # The same five spots at every stage: the same count gives the same spots at silver, gold and jade.
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - the same ready-charge count uses the same spots at every upgrade stage
+    Given the statue has been upgraded to "silver"
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue has been upgraded to "gold"
+    And the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue has been upgraded to "jade"
+    And the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+
+  # Used or locked charges show nothing: the wisp count is the ready count, never the maximum.
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - a locked charge shows no wisp, so a built statue never shows more than 2
+    Then the statue has 2 of 2 charges
+    And the statue shows 2 wisps
+    And the statue's wisps do not include "far left"
+    And the statue's wisps do not include "far right"
+    And the statue's wisps do not include "top centre"
+
+  # --- the count follows the charges at once ---
+  @us1 @us5 @c1 @master-save
+  Scenario: FR-030 - after a rescue the wisp count drops by one, to the next spots in the order
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 4 of 5 charges
+    And the statue shows 4 wisps
+    And the statue's wisps are at "far left, upper left, upper right, far right"
+
+  @us1 @us5 @c1 @master-save
+  Scenario: FR-030 - the last charge spent leaves no wisps, and a statue with no charges rescues nobody and shows none
+    Given the statue's charges are set to 1
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then the statue has 0 of 2 charges
+    And the statue shows no wisps
+    Given a downed colonist "Bea" lies 41 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Bea" has not moved
+    And the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - a recharge brings a wisp back, one at a time, in the approved order
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+    When the statue is ticked for 179750 ticks
+    Then the statue shows no wisps
+    When the statue is ticked for 250 ticks
+    Then the statue has 1 of 2 charges
+    And the statue's wisps are at "top centre"
+    When the statue is ticked for 180000 ticks
+    Then the statue has 2 of 2 charges
+    And the statue's wisps are at "upper left, upper right"
+
+  @us5 @us6 @c1 @master-save
+  Scenario: FR-030 - an upgrade that unlocks a charge adds a wisp at once
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue shows 1 wisps
+    When the rest of the upgrade work is done
+    Then the statue has 2 of 3 charges
+    And the statue shows 2 wisps
+    And the statue's wisps are at "upper left, upper right"
+
+  @us5 @us6 @c1 @master-save
+  Scenario: FR-030 - a part-done upgrade (materials and work not finished) changes no wisps
+    Given the statue's charges are set to 1
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    Then the statue is at the "built" stage
+    And the statue shows 1 wisps
+    And the statue's wisps are at "top centre"
+
+  # --- survives save/load and packing up ---
+  @us5 @c1 @master-save
+  Scenario: FR-030 - saving and loading keeps the wisps for the ready charges
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue's charges are set to 3
+    When I save and reload the game
+    Then the statue has 3 of 4 charges
+    And the statue shows 3 wisps
+    And the statue's wisps are at "top centre, upper left, upper right"
+    And the master test save "rescue-statue-base" was not changed
+
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - saving and loading with no ready charges still shows none
+    Given the statue's charges are set to 0
+    When I save and reload the game
+    Then the statue shows no wisps
+
+  @us4 @us5 @c1 @master-save
+  Scenario: FR-030 - a packed-up statue draws no wisps, and the reinstalled statue shows the wisps for its ready charges again
+    Given the statue has been upgraded to "silver"
+    And the statue's charges are set to 2
+    When the statue is packed up
+    Then the packed-up statue shows no wisps
+    When the packed-up statue is reinstalled at (100, 100)
+    Then the statue has 2 of 3 charges
+    And the statue shows 2 wisps
+    And the statue's wisps are at "upper left, upper right"
+
+  @us4 @us5 @c1 @edge @master-save
+  Scenario: FR-030 - a statue packed up with all its charges ready is reinstalled with all its wisps
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    When the statue is packed up
+    Then the packed-up statue shows no wisps
+    When the packed-up statue is reinstalled at (100, 100)
+    Then the statue shows 5 wisps
+    And the statue's wisps are at "far left, upper left, top centre, upper right, far right"
+
+  # --- drawing only: no logic change, no draw errors ---
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - drawing the wisps many times changes no charge, cooldown or recharge progress and logs no error
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue's charges are set to 2
+    And the statue is ticked for 90000 ticks
+    When the statue is drawn 60 times without errors
+    Then the statue has 2 of 4 charges
+    And the statue's recharge progress is 90000 ticks
+    And the statue's cooldown is 120000 ticks
+    And the statue shows 2 wisps
+
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - the statue draws without errors at every count from 0 to 5 ready charges
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    Then the statue is drawn 5 times without errors
+    Given the statue's charges are set to 3
+    Then the statue is drawn 5 times without errors
+    Given the statue's charges are set to 0
+    Then the statue is drawn 5 times without errors
+
   # =============================================================================================
   # User Story 5 - Charges and recharging
   # =============================================================================================
