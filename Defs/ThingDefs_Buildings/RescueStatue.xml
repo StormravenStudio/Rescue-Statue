@@ -8,6 +8,8 @@
     <thingClass>RescueStatue.Building_RescueStatue</thingClass>
     <size>(2,2)</size>
     <tickerType>Rare</tickerType>
+    <!-- C1: the charge wisps are drawn every frame, on top of the picture in the map mesh. -->
+    <drawerType>MapMeshAndRealTime</drawerType>
     <castEdgeShadows>true</castEdgeShadows>
     <graphicData>
       <graphicClass>Graphic_Single</graphicClass>
@@ -43,6 +45,8 @@
     </building>
     <thingSetMakerTags Inherit="False" />
     <tradeTags Inherit="False" />
+    <!-- C4: no trader buys it, none stocks it. The market value stays, so it still counts toward wealth. -->
+    <tradeability>None</tradeability>
     <!-- Re-listed without CompProperties_Styleable: an Ideology style would replace the stage look. -->
     <comps Inherit="False">
       <li>
@@ -105,7 +109,10 @@
       <li Class="RescueStatue.RescueStatueExtension">
         <!-- Informational only: the check runs on TickRare (every 250 ticks), so changing this has no effect. -->
         <checkIntervalTicks>250</checkIntervalTicks>
-        <healthThreshold>0.10</healthThreshold>
+        <!-- Default auto threshold of a new statue, and the limits of the player's slider (fractions of full health). -->
+        <healthThreshold>0.25</healthThreshold>
+        <autoThresholdMin>0.05</autoThresholdMin>
+        <autoThresholdMax>0.50</autoThresholdMax>
         <bleedOutHoursThreshold>2</bleedOutHoursThreshold>
         <autoSkipRadius>2</autoSkipRadius>
         <stages>
@@ -122,6 +129,7 @@
             <upgradeCost>
               <Silver>500</Silver>
             </upgradeCost>
+            <upgradeWork>9000</upgradeWork>
             <texPath>Things/Building/RescueStatue/RescueStatue_Silver</texPath>
           </li>
           <li>
@@ -131,6 +139,7 @@
             <upgradeCost>
               <Gold>200</Gold>
             </upgradeCost>
+            <upgradeWork>18000</upgradeWork>
             <texPath>Things/Building/RescueStatue/RescueStatue_Gold</texPath>
           </li>
           <li>
@@ -140,6 +149,7 @@
             <upgradeCost>
               <Jade>200</Jade>
             </upgradeCost>
+            <upgradeWork>27000</upgradeWork>
             <texPath>Things/Building/RescueStatue/RescueStatue_Jade</texPath>
           </li>
         </stages>

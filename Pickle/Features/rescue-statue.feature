@@ -42,13 +42,26 @@ Feature: Rescue Statue
   - "with health below 10%" means any value under 10%, whatever the helper reaches.
   - ", lower than "X"" means clearly lower than the already placed pawn X (by a margin), still
     under 10%. Scenarios that compare pawns chain these and assert on the order, never on numbers.
-  - The exactly-10% and above-10% scenarios keep their exact numbers (10%, 30%, 40%, 50%, 60%).
-  The rule tested is unchanged: 10% or less is rescued, above is not.
+  - The exactly-at-the-line and above-the-line scenarios keep exact numbers (25%, 30%, 40%, 50%, 60%).
+  Change request C2 (2026-12-19): the line is no longer a fixed 10%. It is the statue's "auto
+  threshold", 25% by default, adjustable 5% to 50% per statue. The rule is unchanged: at or below
+  the threshold is rescued, above is not (unless the bleed-out rule applies). "Below 10%" pawns
+  are far under every allowed threshold (minimum 5% is below the helper's reach anyway: scenarios
+  that need a pawn near a threshold of 5% to 15% use exact numbers of 10% or more), so those
+  scenarios still hold at the default. Scenarios tagged @c2 are the C2 additions and changes;
+  filter with -Filter c2.
+
+  Change request C3 (2026-12-19): an upgrade is installed only when its materials are delivered AND
+  its upgrade work is done (silver 150, gold 300, jade 450 in the game's displayed work units; raw
+  9000 / 18000 / 27000). Scenarios tagged @c3 are the C3 additions and changes (the upgrade
+  scenarios that used to install on delivery now also finish the work); filter with -Filter c3.
+  Work numbers in the steps are displayed units; the steps multiply by 60 for the statue's raw work.
 
   How time works:
   - "the statue runs its auto check" calls the check that TickRare runs, once, right now.
   - "the statue is ticked for N ticks" calls only the statue's TickRare N/250 times (pawns don't
-    tick, so nobody bleeds, heals, or wanders off).
+    tick, so nobody bleeds, heals, or wanders off). It calls TickRare directly and bypasses the
+    game's tick scheduling; @real-ticks scenarios use the real loop instead.
   - "the game runs for N ticks" runs the whole game for N real ticks.
 
   Ideology: scenarios tagged @ideology need Ideology active; @no-ideology need it inactive.
@@ -68,8 +81,8 @@ Feature: Rescue Statue
   # User Story 1 - Saving a downed colonist automatically
   # =============================================================================================
 
-  @us1 @master-save
-  Scenario: US1-1 - auto mode moves a colonist downed far away at 10% health or less next to the statue
+  @us1 @c2 @master-save
+  Scenario: US1-1 - auto mode moves a colonist downed far away at or below the auto threshold (25% by default) next to the statue
     Given a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Ana" is next to the statue
@@ -84,33 +97,42 @@ Feature: Rescue Statue
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-1 - exactly 10% health counts as close to death
-    Given a downed colonist "Ana" lies 40 cells east of the statue with 10% health
+  # The "N% health" step lands a pawn in the 1.5 points up to N%, so "25%" is at or just under the line.
+  @us1 @c2 @master-save
+  Scenario: US1-1 - exactly 25% health (the default auto threshold) counts as close to death
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 25% health
     When the statue runs its auto check
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-2 - a downed colonist above 10% is left alone, then rescued once they fall to 10% or less
+  @us1 @c2 @master-save
+  Scenario: US1-2 - a downed colonist above 25% is left alone, then rescued once they fall to 25% or less
     Given a downed colonist "Ana" lies 40 cells east of the statue with 30% health
     When the statue runs its auto check
     Then "Ana" has not moved
     And the statue has 2 of 2 charges
-    When the health of "Ana" drops below 10%
+    When the health of "Ana" drops to 25%
     And the statue runs its auto check
     Then "Ana" is next to the statue
     And the statue has 1 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-2 - a colonist above 10% who is bleeding slowly is not rescued
+  @us1 @c2 @master-save
+  Scenario: US1-2 - a colonist just above 25% (27%) is left alone
+    Given a downed colonist "Ana" lies 40 cells east of the statue with 27% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @us1 @c2 @master-save
+  Scenario: US1-2 - a colonist above 25% who is bleeding slowly is not rescued
     Given a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding slowly, more than 4 hours from death
     When the statue runs its auto check
     Then "Ana" has not moved
     And the statue has 2 of 2 charges
 
-  @us1 @master-save
-  Scenario: US1-7 - a colonist above 10% who will bleed to death within 2 hours is rescued
+  @us1 @c2 @master-save
+  Scenario: US1-7 - a colonist above 25% who will bleed to death within 2 hours is rescued
     Given a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding out in under 2 hours
     When the statue runs its auto check
     Then "Ana" is next to the statue
@@ -154,6 +176,163 @@ Feature: Rescue Statue
     And "Cal" is next to the statue
     And "Ana" has not moved
     And the statue has 0 of 2 charges
+
+  # =============================================================================================
+  # User Story 1, change request C2 - the adjustable auto threshold (US1-8, US1-9, US1-10, FR-027)
+  # The window's Cancel / OK is a screen; scenarios drive the statue's AutoThreshold property (the
+  # same one the window's OK writes). The window itself is driven by the last scenario of this
+  # block, and looked at by hand in manual check M12. Filter: -Filter "@c2"
+  # =============================================================================================
+
+  @us1 @c2 @master-save
+  Scenario: US1-8 - a new statue in auto mode starts at 25% and shows the gauge button "Auto rescue below: 25%"
+    Then the statue is in auto mode
+    And the statue's auto threshold is 25%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 25%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-8 - in manual mode the gauge button is hidden, and it comes back (with the same value) in auto mode
+    Given the statue's auto threshold is set to 15%
+    When the statue is switched to manual mode
+    Then the statue does not show the auto rescue gauge button
+    And the statue's auto threshold is 15%
+    When I press the statue's "Mode" button
+    Then the statue is in auto mode
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 15%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-8 - the gauge button's label follows the threshold
+    Given the statue's auto threshold is set to 40%
+    Then the statue shows the auto rescue gauge button labelled "Auto rescue below: 40%"
+    Given the statue's auto threshold is set to 5%
+    Then the statue shows the auto rescue gauge button labelled "Auto rescue below: 5%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with the threshold at 15%, a colonist at 20% (not bleeding) is not rescued, and is once they fall to 15%
+    Given the statue's auto threshold is set to 15%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 20% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+    When the health of "Ana" drops to 15%
+    And the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with the threshold at 40%, a colonist at 30% is rescued at the next check
+    Given the statue's auto threshold is set to 40%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 30% health
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And "Ana" is still downed
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with the threshold at 40%, a colonist at 50% is still left alone
+    Given the statue's auto threshold is set to 40%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 50% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - at the lowest threshold (5%) a colonist just under 10% is left alone
+    # "health below 10%" lands between about 8.3% and 10%, which is above 5%.
+    Given the statue's auto threshold is set to 5%
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - a lowered threshold does not switch off the bleed-out rule
+    Given the statue's auto threshold is set to 15%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 40% health and bleeding out in under 2 hours
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - with a higher threshold the lowest health is still rescued first
+    Given the statue's auto threshold is set to 40%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 30% health
+    And a downed colonist "Bea" lies 42 cells east of the statue with health below 10%
+    And a downed colonist "Cal" lies 44 cells east of the statue with 20% health
+    When the statue runs its auto check
+    Then "Bea" is next to the statue
+    And "Cal" is next to the statue
+    And "Ana" has not moved
+    And the statue has 0 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - a value outside 5% to 50% is clamped to the nearest end
+    Given the statue's auto threshold is set to 2%
+    Then the statue's auto threshold is 5%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 5%"
+    Given the statue's auto threshold is set to 70%
+    Then the statue's auto threshold is 50%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 50%"
+    Given the statue's auto threshold is set to 0%
+    Then the statue's auto threshold is 5%
+    Given the statue's auto threshold is set to 100%
+    Then the statue's auto threshold is 50%
+    Given the statue's auto threshold is set to 5%
+    Then the statue's auto threshold is 5%
+    Given the statue's auto threshold is set to 50%
+    Then the statue's auto threshold is 50%
+
+  @us1 @c2 @master-save
+  Scenario: US1-9 - a threshold set above the top (70%) works as 50%: a colonist at 60% is left alone, one at 50% is rescued
+    Given the statue's auto threshold is set to 70%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 60% health
+    And a downed colonist "Bea" lies 42 cells east of the statue with 50% health
+    When the statue runs its auto check
+    Then "Ana" has not moved
+    And "Bea" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - the threshold is kept through saving and loading, with the rest of the statue's state
+    Given the statue's auto threshold is set to 40%
+    And the statue's charges are set to 1
+    And the statue's animal toggle is turned off
+    When I save and reload the game
+    Then the statue's auto threshold is 40%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 40%"
+    And the statue has 1 of 2 charges
+    And the statue is in auto mode
+    And the statue's animal toggle is off
+    And the master test save "rescue-statue-base" was not changed
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - the threshold is kept through packing the statue up and reinstalling it
+    Given the statue's auto threshold is set to 15%
+    When the statue is packed up
+    And the packed-up statue is reinstalled at (100, 100)
+    Then the statue's auto threshold is 15%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 15%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - a statue from a save made before the change (no saved threshold) starts at 25%
+    Given the statue's auto threshold is set to 40%
+    When I save and reload the game with the statue's saved auto threshold removed
+    Then the statue's auto threshold is 25%
+    And the statue shows the auto rescue gauge button labelled "Auto rescue below: 25%"
+
+  @us1 @c2 @master-save
+  Scenario: US1-10 - the window's slider runs 5% to 50%, Cancel leaves the threshold as it was, OK applies it
+    Given the statue's auto threshold is set to 30%
+    When I open the statue's auto rescue window
+    Then the auto rescue window's slider runs from 5% to 50%
+    When I move the auto rescue window's slider to 45%
+    And I press the auto rescue window's "Cancel" button
+    Then the statue's auto threshold is 30%
+    When I open the statue's auto rescue window
+    And I move the auto rescue window's slider to 45%
+    And I press the auto rescue window's "OK" button
+    Then the statue's auto threshold is 45%
 
   # =============================================================================================
   # User Story 2 - Picking who to rescue by hand
@@ -438,6 +617,285 @@ Feature: Rescue Statue
     And the statue is drawn with the "RescueStatue_Brown" texture
     And the statue's info shows "Stage: Built"
 
+  # ---------------------------------------------------------------------------------------------
+  # C4 (FR-029, US4-6 and US4-7): the statue can't be sold to any trader and no trader stocks it.
+  # "Can't be sold" uses the game's own check, TradeUtility.PlayerSellableNow, against a real
+  # orbital trade ship and a real caravan-style trader. Every "can't be sold" step first proves the
+  # trader is real by checking that a control item (Steel) IS sellable to it, so a broken trader
+  # can't make the test pass. Filter: -Filter "@c4"
+  # ---------------------------------------------------------------------------------------------
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - an installed statue (base stage) can't be sold to an orbital trader
+    Then the statue is at the "built" stage
+    And the statue can't be sold to the "orbital" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - an installed statue (base stage) can't be sold to a caravan trader
+    Then the statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - an installed jade statue can't be sold to an orbital trader
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    Then the statue is at the "jade" stage
+    And the statue can't be sold to the "orbital" trader
+    And the statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - a packed-up statue can't be sold to an orbital trader
+    Given the statue is packed up
+    Then the packed-up statue can't be sold to the "orbital" trader
+
+  @us4 @c4 @master-save
+  Scenario: US4-6 - FR-029 - a packed-up statue can't be sold to a caravan trader
+    Given the statue is packed up
+    Then the packed-up statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @edge @master-save
+  Scenario: US4-6 - FR-029 - a packed-up jade statue can't be sold to any trader
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    And the statue is packed up
+    Then the packed-up statue can't be sold to the "orbital" trader
+    And the packed-up statue can't be sold to the "caravan" trader
+
+  # The point of the change: the value stays (the statue still counts toward colony wealth).
+  @us4 @c4 @edge @master-save
+  Scenario: FR-029 - the installed statue still has its market value and still counts toward the map's building wealth
+    Then the statue's market value is above 0 silver
+    And the map's building wealth includes the statue's market value
+
+  # Packing up and reinstalling must keep working (the change only removes trading).
+  @us4 @c4 @edge @master-save
+  Scenario: FR-029 - a statue that can't be traded can still be packed up and reinstalled
+    When the statue is packed up
+    And the packed-up statue is reinstalled at (100, 100)
+    Then the statue is at the "built" stage
+    And the statue can't be sold to the "orbital" trader
+
+  # Stock generated for real, many times, for every trader kind in the game (slow; the
+  # deterministic version of this check is in rescue-statue-defs.feature).
+  @us4 @c4 @slow @timeout:600 @master-save
+  Scenario: US4-7 - FR-029 - generating the stock of every trader kind 20 times never produces a rescue statue
+    Then generating the stock of every trader kind 20 times never produces a rescue statue
+
+  # ---------------------------------------------------------------------------------------------
+  # C1 (FR-030): one blue wisp per ready charge, drawn over the statue at the branch tips.
+  # Pixels are not tested. The tests ask the statue which spots it draws wisps at, through a
+  # read-only accessor that the drawing code itself uses (Building_RescueStatue.WispSpotIndices,
+  # spot 0 = far left, 1 = upper left, 2 = top centre, 3 = upper right, 4 = far right; empty when
+  # the statue is not spawned, e.g. packed up). Spots are named in the steps, in that order.
+  # Fill order: 1 = top centre; 2 = upper left + upper right; 3 = top centre + upper left + upper
+  # right; 4 = upper left, upper right, far left, far right; 5 = all. The pure fill-order table
+  # is also checked without a save in rescue-statue-defs.feature. Looks and flicker: manual M28-M33.
+  # Filter: -Filter "@c1"
+  # ---------------------------------------------------------------------------------------------
+  @us5 @c1 @master-save
+  Scenario: FR-030 - built stage (2 charges): 0, 1 and 2 ready charges show 0, 1 and 2 wisps in the approved spots
+    Then the statue has 2 of 2 charges
+    And the statue shows 2 wisps
+    And the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue shows 1 wisps
+    And the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - silver stage (3 charges): 0 to 3 ready charges show that many wisps in the approved spots
+    Given the statue has been upgraded to "silver"
+    Then the statue has 3 of 3 charges
+    And the statue shows 3 wisps
+    And the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue's charges are set to 2
+    Then the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - gold stage (4 charges): 0 to 4 ready charges show that many wisps in the approved spots
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    Then the statue has 4 of 4 charges
+    And the statue shows 4 wisps
+    And the statue's wisps are at "far left, upper left, upper right, far right"
+    Given the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue's charges are set to 2
+    Then the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - jade stage (5 charges): 0 to 5 ready charges show that many wisps in the approved spots
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    Then the statue has 5 of 5 charges
+    And the statue shows 5 wisps
+    And the statue's wisps are at "far left, upper left, top centre, upper right, far right"
+    Given the statue's charges are set to 4
+    Then the statue's wisps are at "far left, upper left, upper right, far right"
+    Given the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue's charges are set to 2
+    Then the statue's wisps are at "upper left, upper right"
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+
+  # The same five spots at every stage: the same count gives the same spots at silver, gold and jade.
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - the same ready-charge count uses the same spots at every upgrade stage
+    Given the statue has been upgraded to "silver"
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue has been upgraded to "gold"
+    And the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+    Given the statue has been upgraded to "jade"
+    And the statue's charges are set to 3
+    Then the statue's wisps are at "top centre, upper left, upper right"
+
+  # Used or locked charges show nothing: the wisp count is the ready count, never the maximum.
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - a locked charge shows no wisp, so a built statue never shows more than 2
+    Then the statue has 2 of 2 charges
+    And the statue shows 2 wisps
+    And the statue's wisps do not include "far left"
+    And the statue's wisps do not include "far right"
+    And the statue's wisps do not include "top centre"
+
+  # --- the count follows the charges at once ---
+  @us1 @us5 @c1 @master-save
+  Scenario: FR-030 - after a rescue the wisp count drops by one, to the next spots in the order
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 4 of 5 charges
+    And the statue shows 4 wisps
+    And the statue's wisps are at "far left, upper left, upper right, far right"
+
+  @us1 @us5 @c1 @master-save
+  Scenario: FR-030 - the last charge spent leaves no wisps, and a statue with no charges rescues nobody and shows none
+    Given the statue's charges are set to 1
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then the statue has 0 of 2 charges
+    And the statue shows no wisps
+    Given a downed colonist "Bea" lies 41 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Bea" has not moved
+    And the statue shows no wisps
+
+  @us5 @c1 @master-save
+  Scenario: FR-030 - a recharge brings a wisp back, one at a time, in the approved order
+    Given the statue's charges are set to 0
+    Then the statue shows no wisps
+    When the statue is ticked for 179750 ticks
+    Then the statue shows no wisps
+    When the statue is ticked for 250 ticks
+    Then the statue has 1 of 2 charges
+    And the statue's wisps are at "top centre"
+    When the statue is ticked for 180000 ticks
+    Then the statue has 2 of 2 charges
+    And the statue's wisps are at "upper left, upper right"
+
+  @us5 @us6 @c1 @master-save
+  Scenario: FR-030 - an upgrade that unlocks a charge adds a wisp at once
+    Given the statue's charges are set to 1
+    Then the statue's wisps are at "top centre"
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue shows 1 wisps
+    When the rest of the upgrade work is done
+    Then the statue has 2 of 3 charges
+    And the statue shows 2 wisps
+    And the statue's wisps are at "upper left, upper right"
+
+  @us5 @us6 @c1 @master-save
+  Scenario: FR-030 - a part-done upgrade (materials and work not finished) changes no wisps
+    Given the statue's charges are set to 1
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    Then the statue is at the "built" stage
+    And the statue shows 1 wisps
+    And the statue's wisps are at "top centre"
+
+  # --- survives save/load and packing up ---
+  @us5 @c1 @master-save
+  Scenario: FR-030 - saving and loading keeps the wisps for the ready charges
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue's charges are set to 3
+    When I save and reload the game
+    Then the statue has 3 of 4 charges
+    And the statue shows 3 wisps
+    And the statue's wisps are at "top centre, upper left, upper right"
+    And the master test save "rescue-statue-base" was not changed
+
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - saving and loading with no ready charges still shows none
+    Given the statue's charges are set to 0
+    When I save and reload the game
+    Then the statue shows no wisps
+
+  @us4 @us5 @c1 @master-save
+  Scenario: FR-030 - a packed-up statue draws no wisps, and the reinstalled statue shows the wisps for its ready charges again
+    Given the statue has been upgraded to "silver"
+    And the statue's charges are set to 2
+    When the statue is packed up
+    Then the packed-up statue shows no wisps
+    When the packed-up statue is reinstalled at (100, 100)
+    Then the statue has 2 of 3 charges
+    And the statue shows 2 wisps
+    And the statue's wisps are at "upper left, upper right"
+
+  @us4 @us5 @c1 @edge @master-save
+  Scenario: FR-030 - a statue packed up with all its charges ready is reinstalled with all its wisps
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    When the statue is packed up
+    Then the packed-up statue shows no wisps
+    When the packed-up statue is reinstalled at (100, 100)
+    Then the statue shows 5 wisps
+    And the statue's wisps are at "far left, upper left, top centre, upper right, far right"
+
+  # --- drawing only: no logic change, no draw errors ---
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - drawing the wisps many times changes no charge, cooldown or recharge progress and logs no error
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue's charges are set to 2
+    And the statue is ticked for 90000 ticks
+    When the statue is drawn 60 times without errors
+    Then the statue has 2 of 4 charges
+    And the statue's recharge progress is 90000 ticks
+    And the statue's cooldown is 120000 ticks
+    And the statue shows 2 wisps
+
+  @us5 @c1 @edge @master-save
+  Scenario: FR-030 - the statue draws without errors at every count from 0 to 5 ready charges
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    Then the statue is drawn 5 times without errors
+    Given the statue's charges are set to 3
+    Then the statue is drawn 5 times without errors
+    Given the statue's charges are set to 0
+    Then the statue is drawn 5 times without errors
+
   # =============================================================================================
   # User Story 5 - Charges and recharging
   # =============================================================================================
@@ -519,44 +977,54 @@ Feature: Rescue Statue
     Given the statue has been upgraded to "jade"
     Then the statue does not show the "Upgrade" button
 
-  @us6 @master-save
+  # C3 (2026-12-19): an upgrade installs when its materials are delivered AND its work is done.
+  # "the rest of the upgrade work is done" finishes the pending upgrade's work in one go (the
+  # statue's DoUpgradeWork(UpgradeWorkLeft)); the scenarios under "C3" below do it in pieces and by colonists.
+  @us6 @c3 @master-save
   Scenario: US6-2 - the silver upgrade: 3 charges, 2.5-day cooldown, silver tree
     When I press the statue's "Upgrade" button
     Then the statue has the "silver" upgrade pending
     When 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue is at the "silver" stage
     And the statue has no upgrade pending
     And the statue has 3 of 3 charges
     And the statue's cooldown is 150000 ticks
     And the statue is drawn with the "RescueStatue_Silver" texture
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-3 - the gold upgrade: 4 charges, 2-day cooldown, silver with gold lines
     Given the statue has been upgraded to "silver"
     When I press the statue's "Upgrade" button
     And 200 "Gold" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue is at the "gold" stage
     And the statue has 4 of 4 charges
     And the statue's cooldown is 120000 ticks
     And the statue is drawn with the "RescueStatue_Gold" texture
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-4 - the jade upgrade: 5 charges, 1.5-day cooldown, green swirls, nothing more offered
     Given the statue has been upgraded to "gold"
     When I press the statue's "Upgrade" button
     And 200 "Jade" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue is at the "jade" stage
     And the statue has 5 of 5 charges
     And the statue's cooldown is 90000 ticks
     And the statue is drawn with the "RescueStatue_Jade" texture
     And the statue does not show the "Upgrade" button
 
-  @us6 @slow @timeout:900 @master-save
-  Scenario: US6-2 - colonists haul the silver to the statue by themselves and the upgrade installs
+  # C3: Hal hauls the silver and then does the work, by himself. Construction skill 10 so the 150 work
+  # (9000 raw) takes roughly 9000 ticks or less; the limit leaves room for the walk and the haul.
+  @us6 @c3 @slow @timeout:900 @master-save
+  Scenario: US6-2 - colonists haul the silver to the statue and do the work by themselves and the upgrade installs
     Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Hauling, Construction"
+    And the Construction skill of "Hal" is set to 10
     And 500 "Silver" lie on the ground at (95, 108)
     When I press the statue's "Upgrade" button
-    And I let the game run until the statue reaches the "silver" stage, at most 30000 ticks
+    And I let the game run until the statue reaches the "silver" stage, at most 40000 ticks
     Then the statue is at the "silver" stage
     And the statue has 3 of 3 charges
 
@@ -573,19 +1041,21 @@ Feature: Rescue Statue
     And the statue is at the "built" stage
     And 200 "Silver" lie on the ground near the statue's spot
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-6 - an upgrade adds one charge right away as well as raising the maximum
     Given the statue's charges are set to 1
     When I press the statue's "Upgrade" button
     And 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue has 2 of 3 charges
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-7 - recharge time already passed counts towards the shorter cooldown
     Given the statue's charges are set to 0
     And the statue is ticked for 100000 ticks
     When I press the statue's "Upgrade" button
     And 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue has 1 of 3 charges
     And the statue's recharge progress is 100000 ticks
     When the statue is ticked for 49750 ticks
@@ -593,15 +1063,364 @@ Feature: Rescue Statue
     When the statue is ticked for 250 ticks
     Then the statue has 2 of 3 charges
 
-  @us6 @master-save
+  @us6 @c3 @master-save
   Scenario: US6-7 - progress already past the new cooldown turns into a charge at the next tick
     Given the statue's charges are set to 1
     And the statue is ticked for 160000 ticks
     When I press the statue's "Upgrade" button
     And 500 "Silver" is delivered to the statue
+    And the rest of the upgrade work is done
     Then the statue has 2 of 3 charges
     When the statue is ticked for 250 ticks
     Then the statue has 3 of 3 charges
+
+  # =============================================================================================
+  # User Story 6, change request C3 - upgrades need work (US6-8, US6-9, US6-10, FR-028)
+  # Work is counted in the game's displayed units (150 silver, 300 gold, 450 jade); the steps turn it into
+  # the raw numbers (x60) the statue holds. Filter: -Filter "@c3"
+  # =============================================================================================
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - silver: delivering all the materials alone does not install the upgrade
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue has all the materials for its upgrade delivered
+    And the statue still needs 0 "Silver"
+    And the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue has 2 of 2 charges
+    And the statue's cooldown is 180000 ticks
+    And the statue is drawn with the "RescueStatue_Brown" texture
+    And the statue's upgrade work done is 0 of 150
+    And the statue holds 500 "Silver"
+    And the statue's info shows "Silver upgrade: 0% of the work done"
+    And the statue's info does not show "still needs"
+    When the statue is ticked for 2500 ticks
+    Then the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - gold: delivering all the materials alone does not install the upgrade
+    Given the statue has been upgraded to "silver"
+    When I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    Then the statue is at the "silver" stage
+    And the statue has the "gold" upgrade pending
+    And the statue has 3 of 3 charges
+    And the statue's cooldown is 150000 ticks
+    And the statue is drawn with the "RescueStatue_Silver" texture
+    And the statue's upgrade work done is 0 of 300
+    And the statue's info shows "Gold upgrade: 0% of the work done"
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - jade: delivering all the materials alone does not install the upgrade
+    Given the statue has been upgraded to "gold"
+    When I press the statue's "Upgrade" button
+    And 200 "Jade" is delivered to the statue
+    Then the statue is at the "gold" stage
+    And the statue has the "jade" upgrade pending
+    And the statue has 4 of 4 charges
+    And the statue's cooldown is 120000 ticks
+    And the statue is drawn with the "RescueStatue_Gold" texture
+    And the statue's upgrade work done is 0 of 450
+    And the statue's info shows "Jade upgrade: 0% of the work done"
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - silver: work below 150 does not install it, reaching 150 does, in pieces
+    Given the statue's charges are set to 1
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    When 60 work is done on the statue's upgrade
+    Then the statue's upgrade work done is 60 of 150
+    And the statue's info shows "Silver upgrade: 40% of the work done"
+    And the statue is at the "built" stage
+    When 89 work is done on the statue's upgrade
+    Then the statue's upgrade work done is 149 of 150
+    And the statue is at the "built" stage
+    And the statue has 1 of 2 charges
+    And the statue holds 500 "Silver"
+    When the statue is ticked for 500 ticks
+    Then the statue is at the "built" stage
+    When 1 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+    And the statue has no upgrade pending
+    And the statue has 2 of 3 charges
+    And the statue's cooldown is 150000 ticks
+    And the statue is drawn with the "RescueStatue_Silver" texture
+    And the statue holds no delivered materials
+    And the statue has no upgrade work done
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - gold: 299 work does not install it, 300 does
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    When 299 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+    And the statue's upgrade work done is 299 of 300
+    When 1 work is done on the statue's upgrade
+    Then the statue is at the "gold" stage
+    And the statue has 4 of 4 charges
+    And the statue's cooldown is 120000 ticks
+    And the statue is drawn with the "RescueStatue_Gold" texture
+    And the statue holds no delivered materials
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - jade: 449 work does not install it, 450 does
+    Given the statue has been upgraded to "gold"
+    And I press the statue's "Upgrade" button
+    And 200 "Jade" is delivered to the statue
+    When 449 work is done on the statue's upgrade
+    Then the statue is at the "gold" stage
+    And the statue's upgrade work done is 449 of 450
+    When 1 work is done on the statue's upgrade
+    Then the statue is at the "jade" stage
+    And the statue has 5 of 5 charges
+    And the statue's cooldown is 90000 ticks
+    And the statue is drawn with the "RescueStatue_Jade" texture
+    And the statue does not show the "Upgrade" button
+    And the statue holds no delivered materials
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - work done beyond the amount in one go installs the upgrade once, and the leftover is not carried to the next one
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    When 1000 work is done on the statue's upgrade
+    Then the statue is at the "gold" stage
+    And the statue has 4 of 4 charges
+    And the statue has no upgrade pending
+    And the statue has no upgrade work done
+    When I press the statue's "Upgrade" button
+    And 200 "Jade" is delivered to the statue
+    Then the statue is at the "gold" stage
+    And the statue's upgrade work done is 0 of 450
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - the statue knows when all the materials are in
+    When I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    Then the statue does not have all the materials for its upgrade delivered
+    When 300 "Silver" is delivered to the statue
+    Then the statue has all the materials for its upgrade delivered
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - no work job is given before all the materials are delivered, one is given as soon as they are
+    Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    And I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    Then the upgrade work giver has no job for "Hal" at the statue
+    When 300 "Silver" is delivered to the statue
+    Then the upgrade work giver has a job for "Hal" at the statue
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - no work job when there is no upgrade pending
+    Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    Then the upgrade work giver has no job for "Hal" at the statue
+    Given the statue has been upgraded to "silver"
+    Then the upgrade work giver has no job for "Hal" at the statue
+
+  @us6 @c3 @real-ticks @slow @timeout:900 @master-save
+  Scenario: US6-8 - a colonist with Construction on goes to the statue and does the work, and gains Construction experience
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    And the Construction skill of "Hal" is set to 10
+    And I note the Construction experience of "Hal"
+    When I let the game run until "Hal" is working on the statue's upgrade, at most 2000 ticks
+    And the game runs for 600 ticks
+    Then the statue's upgrade work done is at least 1 work
+    And the statue is at the "built" stage
+    When I let the game run until the statue reaches the "silver" stage, at most 40000 ticks
+    Then the statue is at the "silver" stage
+    And the statue has 3 of 3 charges
+    And the statue holds no delivered materials
+    And the Construction experience of "Hal" has grown
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-8 - a colonist with Construction switched off does not do the upgrade work
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Hauling, Cleaning"
+    When the game runs for 1500 ticks
+    Then "Hal" is not working on the statue's upgrade
+    And the statue's upgrade work done is 0 of 150
+    And the statue is at the "built" stage
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-8 - nobody works on an upgrade whose materials are not all delivered, even with Construction on
+    Given I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    And a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    When the game runs for 1500 ticks
+    Then "Hal" is not working on the statue's upgrade
+    And the statue's upgrade work done is 0 of 150
+    And the statue still needs 300 "Silver"
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-9 - the work done so far is kept when the colonist is interrupted
+    Given a new colonist "Hal" stands 5 cells east of the statue
+    And "Hal" is set to do only the work "Construction"
+    And the Construction skill of "Hal" is set to 10
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When I let the game run until "Hal" is working on the statue's upgrade, at most 2000 ticks
+    And the game runs for 300 ticks
+    Then the statue's upgrade work done is at least 61 work
+    When I note the statue's upgrade work done
+    And the current job of "Hal" is interrupted
+    Then the statue's upgrade work done is unchanged
+    And the statue is at the "built" stage
+    And the statue holds 500 "Silver"
+    When the rest of the upgrade work is done
+    Then the statue is at the "silver" stage
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - the work done so far is kept through saving and loading
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When I save and reload the game
+    Then the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue's upgrade work done is 60 of 150
+    And the statue has all the materials for its upgrade delivered
+    And the statue holds 500 "Silver"
+    And the statue's info shows "Silver upgrade: 40% of the work done"
+    And the master test save "rescue-statue-base" was not changed
+    When 90 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+    And the statue has 3 of 3 charges
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - the gold upgrade's partly done work is kept through saving and loading
+    Given the statue has been upgraded to "silver"
+    And I press the statue's "Upgrade" button
+    And 200 "Gold" is delivered to the statue
+    And 120 work is done on the statue's upgrade
+    When I save and reload the game
+    Then the statue is at the "silver" stage
+    And the statue's upgrade work done is 120 of 300
+    And the statue's info shows "Gold upgrade: 40% of the work done"
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - the work done so far is kept when the statue is packed up and reinstalled
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When the statue is packed up
+    And the packed-up statue is reinstalled at (100, 100)
+    Then the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue's upgrade work done is 60 of 150
+    And the statue holds 500 "Silver"
+    When 90 work is done on the statue's upgrade
+    Then the statue is at the "silver" stage
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - cancelling drops the materials next to the statue and loses the work done
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    When I press the statue's "Cancel upgrade" button
+    Then the statue has no upgrade pending
+    And the statue is at the "built" stage
+    And 500 "Silver" lie on the ground near the statue's spot
+    And the statue holds no delivered materials
+    And the statue has no upgrade work done
+    And the statue has 2 of 2 charges
+    When I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue's upgrade work done is 0 of 150
+    And the statue is at the "built" stage
+
+  @us6 @c3 @master-save
+  Scenario: US6-9 - a statue from a save made before C3 (no saved work) starts at no work done
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 20 work is done on the statue's upgrade
+    When I save and reload the game with the statue's saved upgrade work removed
+    Then the statue has the "silver" upgrade pending
+    And the statue has all the materials for its upgrade delivered
+    And the statue holds 500 "Silver"
+    And the statue has no upgrade work done
+    And the statue is at the "built" stage
+
+  @us6 @c3 @master-save
+  Scenario: US6-10 - while an upgrade waits for work the statue still rescues, and spends and gets back charges
+    Given I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    And the statue has the "silver" upgrade pending
+    When the statue is ticked for 180000 ticks
+    Then the statue has 2 of 2 charges
+    And the statue is at the "built" stage
+    And the statue has the "silver" upgrade pending
+    And the statue's upgrade work done is 0 of 150
+
+  @us6 @c3 @master-save
+  Scenario: US6-10 - while an upgrade waits for materials the statue still rescues
+    Given I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the statue runs its auto check
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    And the statue still needs 300 "Silver"
+
+  @us6 @c3 @master-save
+  Scenario: US6-10 - a rescue in manual mode works while an upgrade has work done
+    Given the statue is switched to manual mode
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    And a downed colonist "Ana" lies 40 cells east of the statue with 60% health
+    When I use the statue's Rescue button on "Ana"
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    And the statue's upgrade work done is 60 of 150
+
+  @us6 @c3 @real-ticks @master-save
+  Scenario: US6-10 - over real game ticks a statue holding all its materials and some work still rescues and recharges
+    # All the materials inside is what makes the building an active IThingHolder holder (the playtest 1 bug).
+    Given the colony's standing colonists are drafted
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    And 60 work is done on the statue's upgrade
+    And the statue's charges are set to 1
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 0 of 2 charges
+    And the statue's recharge progress is between 250 and 500 ticks
+    And the statue's upgrade work done is 60 of 150
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - in dev mode the statue offers a "finish upgrade work" button that installs the upgrade
+    Given dev mode is switched on
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue shows the dev button "finish upgrade work"
+    When I press the statue's dev button "finish upgrade work"
+    Then the statue is at the "silver" stage
+    And the statue has 3 of 3 charges
+    And the statue holds no delivered materials
+
+  @us6 @c3 @master-save
+  Scenario: US6-8 - outside dev mode there is no "finish upgrade work" button
+    Given dev mode is switched off
+    And I press the statue's "Upgrade" button
+    And 500 "Silver" is delivered to the statue
+    Then the statue does not show the dev button "finish upgrade work"
 
   # =============================================================================================
   # Edge cases
@@ -759,3 +1578,106 @@ Feature: Rescue Statue
     Given a downed colony-animal "Rex" lies 42 cells east of the statue with health below 10%
     When the statue runs its auto check
     Then "Rex" lies on a free standable cell next to the statue
+
+  # =============================================================================================
+  # Real game ticks (playtest 1 bug, 2026-12-19)
+  # In RimWorld 1.7 the game calls TickRare() on a rare-ticking building that is also an IThingHolder
+  # only when two timing checks line up, so FR-007 (auto check every 250 ticks) and FR-019 (recharge)
+  # never ran in a real game. Every scenario above that calls TickRare() directly ("the statue is
+  # ticked for N ticks", "the statue runs its auto check") cannot see this. The scenarios below
+  # drive the statue ONLY through the game's own tick loop ("the game runs for N ticks", which calls
+  # Find.TickManager.DoSingleTick). They must FAIL on the code before the fix and pass after.
+  # Filter: -Filter real-ticks   (or @playtest1-bug)
+  #
+  # 500 consecutive ticks always contain exactly two 250-tick intervals, whatever the statue's
+  # thing ID, so the result does not depend on where the statue's own tick bucket falls.
+  # Pawns do tick here (unlike "ticked for"): the colonists are drafted and the downed pawn is
+  # 40 cells away, so nobody wanders to the statue by themselves.
+  # =============================================================================================
+
+  @real-ticks @playtest1-bug @us1 @fr-007 @c2 @master-save
+  Scenario: Real ticks - FR-007 - auto mode rescues a far-away colonist below the auto threshold within 500 game ticks
+    Given the colony's standing colonists are drafted
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And "Ana" is still downed
+    And the statue has 1 of 2 charges
+    And a rescue message naming "Ana" was posted
+
+  @real-ticks @us1 @fr-007 @c2 @master-save
+  Scenario: Real ticks - FR-007 - at the default threshold a colonist at 20% is rescued within 500 game ticks
+    Given the colony's standing colonists are drafted
+    And a downed colonist "Ana" lies 40 cells east of the statue with 20% health
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+
+  @real-ticks @us1 @fr-007 @c2 @master-save
+  Scenario: Real ticks - FR-007 - with the threshold lowered to 15% a colonist at 20% is left alone over 500 game ticks
+    Given the colony's standing colonists are drafted
+    And the statue's auto threshold is set to 15%
+    And a downed colonist "Ana" lies 40 cells east of the statue with 20% health
+    When the game runs for 500 ticks
+    Then "Ana" has not moved
+    And the statue has 2 of 2 charges
+
+  @real-ticks @playtest1-bug @us1 @fr-007 @master-save
+  Scenario: Real ticks - FR-007 - the rescue is not a one-off: a second pawn downed later is rescued by a later check
+    Given the colony's standing colonists are drafted
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 1 of 2 charges
+    Given a downed colonist "Bea" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Bea" is next to the statue
+    And the statue has 0 of 2 charges
+
+  @real-ticks @playtest1-bug @us2 @fr-007 @master-save
+  Scenario: Real ticks - FR-007 - manual mode still rescues nobody by itself over real ticks
+    Given the colony's standing colonists are drafted
+    And the statue is switched to manual mode
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is not next to the statue
+    And the statue has 2 of 2 charges
+    And no rescue message was posted
+
+  @real-ticks @playtest1-bug @us5 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - recharge progress grows while the game runs and the statue is below its maximum
+    Given the colony's standing colonists are drafted
+    And the statue's charges are set to 1
+    And the statue's recharge progress is 0 ticks
+    When the game runs for 500 ticks
+    Then the statue's recharge progress is between 250 and 500 ticks
+    And the statue has 1 of 2 charges
+
+  @real-ticks @playtest1-bug @us5 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - recharge also runs from 0 charges and keeps counting over a longer run
+    Given the colony's standing colonists are drafted
+    And the statue's charges are set to 0
+    When the game runs for 1000 ticks
+    Then the statue's recharge progress is between 750 and 1000 ticks
+    And the statue has 0 of 2 charges
+
+  @real-ticks @playtest1-bug @us5 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - nothing builds up over real ticks while the statue is full
+    Given the colony's standing colonists are drafted
+    When the game runs for 500 ticks
+    Then the statue has 2 of 2 charges
+    And the statue's recharge progress is 0 ticks
+
+  @real-ticks @playtest1-bug @us5 @us6 @fr-019 @master-save
+  Scenario: Real ticks - FR-019 - a statue holding part-delivered upgrade materials still recharges and rescues
+    # Holding delivered materials is exactly what makes the building an active IThingHolder holder
+    Given the colony's standing colonists are drafted
+    And I press the statue's "Upgrade" button
+    And 200 "Silver" is delivered to the statue
+    And the statue's charges are set to 1
+    And a downed colonist "Ana" lies 40 cells east of the statue with health below 10%
+    When the game runs for 500 ticks
+    Then "Ana" is next to the statue
+    And the statue has 0 of 2 charges
+    And the statue's recharge progress is between 250 and 500 ticks
+    And the statue still needs 300 "Silver"

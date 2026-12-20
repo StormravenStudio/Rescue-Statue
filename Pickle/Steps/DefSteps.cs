@@ -198,6 +198,142 @@ namespace RescueStatue.Steps
         }
 
         // ====================================================================================
+        // Trading (C4, FR-029)
+        // ====================================================================================
+
+        [Then("the rescue statue can't be traded by the player or by any trader")]
+        public Task CantBeTraded(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                ThingDef statue = RequireStatueDef(ctx);
+                ctx.Assert(statue.tradeability == Tradeability.None, $"expected {statue.defName}'s tradeability to be None; it is {statue.tradeability}");
+                ctx.Assert(!statue.tradeability.PlayerCanSell(), $"expected the player not to be able to sell {statue.defName}, but tradeability {statue.tradeability} allows it");
+                ctx.Assert(!statue.tradeability.TraderCanSell(), $"expected no trader to be able to sell {statue.defName}, but tradeability {statue.tradeability} allows it");
+                ctx.Assert(!TradeUtility.EverPlayerSellable(statue), $"expected TradeUtility.EverPlayerSellable({statue.defName}) to be false; it is true");
+            });
+        }
+
+        [Then("the rescue statue still has a market value above 0 silver")]
+        public Task StillHasMarketValue(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                ThingDef statue = RequireStatueDef(ctx);
+                float value = statue.GetStatValueAbstract(StatDefOf.MarketValue, GenStuff.DefaultStuffFor(statue));
+                ctx.Assert(value > 0f, $"expected {statue.defName}'s market value to stay above 0 silver; it is {value}");
+            });
+        }
+
+        [Then("no trader kind in the game will trade the rescue statue")]
+        public Task NoTraderKindTrades(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                ThingDef statue = RequireStatueDef(ctx);
+                ThingDef steel = RequireThingDef(ctx, "Steel");
+                List<TraderKindDef> kinds = DefDatabase<TraderKindDef>.AllDefsListForReading;
+                ctx.Require(kinds.Count > 0, "there are no trader kinds in the game, so this check would pass for nothing");
+                ThingDef control = RequireThingDef(ctx, "SculptureLarge");
+
+                var failures = new List<string>();
+                var skipped = new List<string>();
+                bool steelHandled = false;
+                int generatorsChecked = 0;
+                foreach (TraderKindDef kind in kinds)
+                {
+                    if (kind == null)
+                    {
+                        failures.Add("a null entry in the trader kind list");
+                        continue;
+                    }
+
+                    try
+                    {
+                        if (kind.WillTrade(statue))
+                        {
+                            failures.Add($"{kind.defName} will trade it");
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // Some generators (the book generator) throw without a game; the per-generator
+                        // results below decide. A true result above still fails.
+                    }
+
+                    if (kind.stockGenerators == null)
+                    {
+                        failures.Add($"{kind.defName} has a null stockGenerators list");
+                        continue;
+                    }
+
+                    for (int i = 0; i < kind.stockGenerators.Count; i++)
+                    {
+                        StockGenerator gen = kind.stockGenerators[i];
+                        if (gen == null)
+                        {
+                            failures.Add($"{kind.defName} has a null stock generator at index {i}");
+                            continue;
+                        }
+
+                        string who = $"{kind.defName}'s generator #{i} ({gen.GetType().FullName})";
+                        try
+                        {
+                            bool handles = gen.HandlesThingDef(statue);
+                            generatorsChecked++;
+                            if (handles)
+                            {
+                                failures.Add($"{who} handles the rescue statue");
+                            }
+
+                            try
+                            {
+                                steelHandled |= gen.HandlesThingDef(steel);
+                            }
+                            catch (Exception)
+                            {
+                                // Steel is only the guard.
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            // Not checkable without a game only if a vanilla sculpture throws the same way.
+                            Exception controlEx = null;
+                            try
+                            {
+                                gen.HandlesThingDef(control);
+                            }
+                            catch (Exception cex)
+                            {
+                                controlEx = cex;
+                            }
+
+                            if (controlEx != null && controlEx.GetType() == ex.GetType())
+                            {
+                                skipped.Add($"not checkable without a game: {who}, {ex.GetType().Name}: {ex.Message}");
+                            }
+                            else
+                            {
+                                failures.Add($"{who}: HandlesThingDef(rescue statue) threw {DescribeException(ex)}, but "
+                                    + (controlEx == null ? "SculptureLarge did not throw" : $"SculptureLarge threw a different {controlEx.GetType().Name}"));
+                            }
+                        }
+                    }
+                }
+
+                ctx.Attach("trader-kinds-checked", $"{kinds.Count} trader kind(s); {generatorsChecked} generator(s) checked without a throw; {skipped.Count} skipped");
+                if (skipped.Count > 0)
+                {
+                    ctx.Attach("trader-kinds-skipped", string.Join("\n", skipped));
+                }
+
+                ctx.Assert(failures.Count == 0, "expected no trader kind to trade or stock the rescue statue; found: " + string.Join("; ", failures));
+                ctx.Require(generatorsChecked > 0, "no stock generator could be checked without a throw, so this check would pass for nothing");
+                ctx.Require(steelHandled, "no generator that can be checked handles Steel, so the generator check can't be trusted");
+            });
+        }
+
+        // ====================================================================================
         // Helpers (main thread)
         // ====================================================================================
 
@@ -244,6 +380,13 @@ namespace RescueStatue.Steps
             ctx.Assert(stage.labelKey == StageLabelKeys[index],
                 $"expected stage index {index} to be \"{stageName}\" with labelKey {StageLabelKeys[index]}; its labelKey is {stage.labelKey ?? "(none)"} (stage table out of order?)");
             return stage;
+        }
+
+        private static string DescribeException(Exception ex)
+        {
+            string[] lines = (ex.StackTrace ?? "(no stack trace)").Split('\n');
+            string top = string.Join(" | ", lines.Take(4).Select(l => l.Trim()));
+            return $"{ex.GetType().Name}: {ex.Message} at {top}";
         }
 
         private static string DescribeDefs<T>(IEnumerable<T> defs) where T : Def

@@ -39,6 +39,30 @@ Feature: Rescue Statue - building rules and stage table (no save needed)
     Then the rescue statue is 2 by 2
 
   # ---------------------------------------------------------------------------------------------
+  # C4 (FR-029, US4-6 and US4-7) - the statue can't be traded, and no trader stocks it.
+  # The def says "tradeability None" (neither the player nor a trader can trade it); its market
+  # value is not touched (it still counts toward colony wealth). The live checks (an installed or
+  # packed-up statue against real traders) are in rescue-statue.feature, tagged @c4.
+  # Filter: -Filter "@c4"
+  # ---------------------------------------------------------------------------------------------
+  @us4 @c4 @no-fixture
+  Scenario: US4-6 - FR-029 - the statue's def says neither the player nor a trader can trade it
+    Then the rescue statue can't be traded by the player or by any trader
+
+  @us4 @c4 @no-fixture
+  Scenario: FR-029 - the market value is not changed to zero, so the statue still counts toward wealth
+    Then the rescue statue still has a market value above 0 silver
+
+  # Deterministic stock check: every TraderKindDef in the loaded game (vanilla, DLC and other mods).
+  # Generators that throw with no game loaded (vanilla StockGenerator_Tomes does, for any def) are
+  # skipped and listed in the report when a control def throws the same way; the live 20x stock
+  # scenario in rescue-statue.feature covers them in a real game. A throw only for the statue, or any
+  # generator saying yes to it, still fails. See qa-report.md, "C4".
+  @us4 @c4 @no-fixture
+  Scenario: US4-7 - FR-029 - no trader kind in the game will trade or stock the rescue statue
+    Then no trader kind in the game will trade the rescue statue
+
+  # ---------------------------------------------------------------------------------------------
   # FR-018 / FR-021 - stage table as approved
   # Stage names map to the stage table in order: built = 0, silver = 1, gold = 2, jade = 3.
   # ---------------------------------------------------------------------------------------------
@@ -56,6 +80,44 @@ Feature: Rescue Statue - building rules and stage table (no save needed)
     And stage "silver" of the rescue statue costs 500 "Silver" to reach
     And stage "gold" of the rescue statue costs 200 "Gold" to reach
     And stage "jade" of the rescue statue costs 200 "Jade" to reach
+
+  # ---------------------------------------------------------------------------------------------
+  # C3 (FR-028) - the work each upgrade needs: 150 / 300 / 450 as the game shows it, 9000 / 18000 /
+  # 27000 raw in the def (shown value = raw / 60). The statue's own base stage needs no work.
+  # ---------------------------------------------------------------------------------------------
+  @us6 @c3 @no-fixture
+  Scenario: FR-028 - each upgrade needs the approved work, 150, 300 and 450 as shown, 9000, 18000 and 27000 raw
+    Then stage "silver" of the rescue statue needs 9000 raw work to install, shown in the game as 150
+    And stage "gold" of the rescue statue needs 18000 raw work to install, shown in the game as 300
+    And stage "jade" of the rescue statue needs 27000 raw work to install, shown in the game as 450
+
+  @us6 @c3 @no-fixture
+  Scenario: FR-028 - the work goes up by 150 with every upgrade level
+    Then each upgrade of the rescue statue needs 150 more displayed work than the one before
+
+  @us6 @c3 @no-fixture
+  Scenario: FR-028 - the upgrade work job and its work giver exist, for Construction work
+    Then def "RescueStatue_DoUpgradeWork" exists
+    And the rescue statue's upgrade work giver is for Construction work and needs Manipulation
+
+  # ---------------------------------------------------------------------------------------------
+  # C1 (FR-030) - the wisp fill order, as a pure table (no save). The same function the statue's
+  # drawing uses (WispSpots.SpotsFor(readyCharges)) is asked for each count. Spots in left-to-right
+  # order: far left, upper left, top centre, upper right, far right. Filter: -Filter "@c1"
+  # ---------------------------------------------------------------------------------------------
+  @us5 @c1 @no-fixture
+  Scenario: FR-030 - the wisp fill order for 0 to 5 ready charges is the approved one
+    Then the wisp spots for 0 ready charges are ""
+    And the wisp spots for 1 ready charges are "top centre"
+    And the wisp spots for 2 ready charges are "upper left, upper right"
+    And the wisp spots for 3 ready charges are "top centre, upper left, upper right"
+    And the wisp spots for 4 ready charges are "far left, upper left, upper right, far right"
+    And the wisp spots for 5 ready charges are "far left, upper left, top centre, upper right, far right"
+
+  @us5 @c1 @edge @no-fixture
+  Scenario: FR-030 - every fill order step is symmetrical, and there are never more wisps than the 5 spots
+    Then the wisp spots for every count from 0 to 5 are symmetrical left to right
+    And the wisp spots for 6 ready charges are the same as for 5
 
   # ---------------------------------------------------------------------------------------------
   # User Story 6 - Upgrading the statue (FR-022): the hauling job's def

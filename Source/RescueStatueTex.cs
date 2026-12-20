@@ -17,8 +17,13 @@ namespace RescueStatue
 
         public static readonly Texture2D ToggleAnimals = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/ToggleAnimals");
 
+        public static readonly Texture2D AutoThreshold = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/AutoThreshold");
+
         public static readonly Texture2D Upgrade = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/Upgrade");
 
         public static readonly Texture2D CancelUpgrade = ContentFinder<Texture2D>.Get("UI/Commands/RescueStatue/CancelUpgrade");
+
+        /// <summary>The charge wisp's material (glowing, see-through edges).</summary>
+        public static readonly Material Wisp = MaterialPool.MatFrom("Things/Building/RescueStatue/RescueStatue_Wisp", ShaderDatabase.MoteGlow);
     }
 }

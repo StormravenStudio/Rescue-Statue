@@ -12,6 +12,8 @@ namespace RescueStatue
     {
         public static ThingDef RescueStatue;
 
+        public static JobDef RescueStatue_DoUpgradeWork;
+
         static RescueStatueDefOf()
         {
             DefOfHelper.EnsureInitializedInCtor(typeof(RescueStatueDefOf));

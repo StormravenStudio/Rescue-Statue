@@ -30,6 +30,7 @@ Feature: Rescue Statue loads cleanly
     Then def "RescueStatue" exists
     And def "Make_RescueStatue" exists
     And def "RescueStatue_HaulUpgradeMaterials" exists
+    And def "RescueStatue_DoUpgradeWork" exists
 
   @smoke
   Scenario: the four stage looks have textures
@@ -37,6 +38,11 @@ Feature: Rescue Statue loads cleanly
     And the texture "Things/Building/RescueStatue/RescueStatue_Silver" exists
     And the texture "Things/Building/RescueStatue/RescueStatue_Gold" exists
     And the texture "Things/Building/RescueStatue/RescueStatue_Jade" exists
+
+  # C1 (FR-030): the charge wisp's one picture.
+  @smoke @c1
+  Scenario: the charge wisp has its texture
+    Then the texture "Things/Building/RescueStatue/RescueStatue_Wisp" exists
 
   @smoke
   Scenario: every player-facing text key exists
@@ -68,6 +74,7 @@ Feature: Rescue Statue loads cleanly
     And the text key "RescueStatue_Inspect_Cooldown" exists
     And the text key "RescueStatue_Inspect_Mode" exists
     And the text key "RescueStatue_Inspect_UpgradeNeeds" exists
+    And the text key "RescueStatue_Inspect_UpgradeWork" exists
 
   # SC-001 asks for zero errors and zero warnings. Under the 21:50 owner decision, warnings
   # count only when they involve Rescue Statue; any error still fails. Vanilla and DLC warnings

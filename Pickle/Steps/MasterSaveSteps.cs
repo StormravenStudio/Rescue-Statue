@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using RimWorks.Pickle;
 using RimWorld;
 using Verse;
@@ -286,6 +287,7 @@ namespace RescueStatue.Steps
                 // Some of the build's settings are not kept in a save (the storyteller rebuilds its
                 // comps on load), so quiet the game again after every load.
                 MasterBuild.QuietTheGame();
+                C3Steps.RestoreDevMode();
 
                 List<string> problems = MasterBuild.CheckMap(Find.CurrentMap);
                 ctx.Require(problems.Count == 0, "the loaded map does not match the master test map definition:\n" + string.Join("\n", problems));
@@ -331,7 +333,37 @@ namespace RescueStatue.Steps
         /// not documented, and it must never be the master.
         /// </summary>
         [When("I save and reload the game", TimeoutSeconds = 300)]
-        public async Task SaveAndReload(PickleContext ctx)
+        public Task SaveAndReload(PickleContext ctx) => SaveAndReloadCore(ctx, null);
+
+        /// <summary>
+        /// Like "I save and reload the game", but the statue's saved auto threshold is cut out of the
+        /// save file before it is loaded, so the load sees a save made before the setting existed.
+        /// </summary>
+        [When("I save and reload the game with the statue's saved auto threshold removed", TimeoutSeconds = 300)]
+        public Task SaveAndReloadWithoutThreshold(PickleContext ctx) => SaveAndReloadCore(ctx, "autoThreshold");
+
+        /// <summary>Same, for the statue's saved upgrade work (a save from before C3).</summary>
+        [When("I save and reload the game with the statue's saved upgrade work removed", TimeoutSeconds = 300)]
+        public Task SaveAndReloadWithoutUpgradeWork(PickleContext ctx) => SaveAndReloadCore(ctx, "upgradeWorkDone");
+
+        /// <summary>Removes every saved element of that name from a rescue statue in the save file.
+        /// File work only; touches no game state. Returns how many were removed.</summary>
+        private static int StripSavedElement(string path, string elementName)
+        {
+            XDocument doc = XDocument.Load(path, LoadOptions.PreserveWhitespace);
+            List<XElement> found = doc.Descendants(elementName)
+                .Where(e => e.Parent != null && ((string)e.Parent.Attribute("Class")) == typeof(Building_RescueStatue).FullName)
+                .ToList();
+            foreach (XElement e in found)
+            {
+                e.Remove();
+            }
+
+            doc.Save(path, SaveOptions.DisableFormatting);
+            return found.Count;
+        }
+
+        private async Task SaveAndReloadCore(PickleContext ctx, string stripElement)
         {
             MasterEnv env = await OnMain(() => Locate(ctx));
             string saveName = MasterMap.ScenarioSavePrefix + "reload-"
@@ -350,6 +382,12 @@ namespace RescueStatue.Steps
                 await OnMain(() => GameDataSaveLoader.SaveGame(saveName));
                 bool saved = await PollUntil(ctx, () => File.Exists(path) && !LongEventHandler.AnyEventNowOrWaiting, SaveTimeoutSeconds);
                 ctx.Require(saved, $"the game did not write the scenario's save {path}");
+
+                if (stripElement != null)
+                {
+                    int removed = StripSavedElement(path, stripElement);
+                    ctx.Require(removed > 0, $"the save {path} holds no saved {stripElement} for a rescue statue, so there was nothing to remove");
+                }
 
                 // The load is checked with the log rule: errors and warnings involving Rescue Statue
                 // are test failures (ctx.Assert), other warnings are listed in the report.

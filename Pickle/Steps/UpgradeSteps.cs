@@ -140,7 +140,9 @@ namespace RescueStatue.Steps
                         Deliver(ctx, statue, cost.thingDef, cost.count);
                     }
 
-                    ctx.Require(statue.Stage == next, $"the statue did not reach stage {next} after its full cost was delivered");
+                    ctx.Require(statue.Stage == next - 1 && statue.MaterialsDelivered, $"the statue should still be at stage {next - 1} with all materials delivered, before the work");
+                    statue.DoUpgradeWork(statue.UpgradeWorkLeft);
+                    ctx.Require(statue.Stage == next, $"the statue did not reach stage {next} after its full cost was delivered and the work done");
                 }
             });
         }

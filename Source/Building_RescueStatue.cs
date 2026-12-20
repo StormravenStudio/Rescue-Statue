@@ -15,6 +15,11 @@ namespace RescueStatue
         Manual,
     }
 
+    /// <summary>The gauge button; its own class so tests can tell it from the other buttons.</summary>
+    public class Command_AutoThreshold : Command_Action
+    {
+    }
+
     /// <summary>
     /// The Rescue Statue. Holds all of its state (stage, charges, recharge progress, mode,
     /// toggles, upgrade in progress and delivered materials) and saves it in ExposeData.
@@ -29,6 +34,12 @@ namespace RescueStatue
         private bool rescueSlaves = true;
         private bool rescueAnimals = true;
         private int pendingStage = -1;
+
+        /// <summary>Raw upgrade work done on the pending upgrade (kept through saves and packing up).</summary>
+        private float upgradeWorkDone;
+
+        /// <summary>This statue's auto threshold (0..1). Negative means unset (an old save): the def default.</summary>
+        private float autoThreshold = -1f;
         private ThingOwner<Thing> innerContainer;
         private bool initialized;
 
@@ -105,6 +116,29 @@ namespace RescueStatue
 
         public int PendingStage => pendingStage;
 
+        /// <summary>Lowest auto threshold the def allows (0..1).</summary>
+        public float AutoThresholdMin => Ext?.autoThresholdMin ?? 0.05f;
+
+        /// <summary>Highest auto threshold the def allows (0..1).</summary>
+        public float AutoThresholdMax => Ext?.autoThresholdMax ?? 0.50f;
+
+        /// <summary>
+        /// Auto mode rescues a pawn whose overall health is at or below this (0..1). Setting it clamps
+        /// to the def's limits; unset, it is the def's default.
+        /// </summary>
+        public float AutoThreshold
+        {
+            get
+            {
+                float value = autoThreshold < 0f ? (Ext?.healthThreshold ?? 0.25f) : autoThreshold;
+                return Mathf.Clamp(value, AutoThresholdMin, AutoThresholdMax);
+            }
+            set => autoThreshold = Mathf.Clamp(value, AutoThresholdMin, AutoThresholdMax);
+        }
+
+        /// <summary>The auto threshold in whole percents (what the button and window show).</summary>
+        public int AutoThresholdPercent => Mathf.RoundToInt(AutoThreshold * 100f);
+
         // ---------------------------------------------------------------------------------
         // Rescues (FR-007, FR-017)
         // ---------------------------------------------------------------------------------
@@ -128,7 +162,14 @@ namespace RescueStatue
             RescueUtility.CollectAutoTargets(this, tmpAutoTargets);
             for (int i = 0; i < tmpAutoTargets.Count && charges > 0; i++)
             {
-                TrySpendChargeFor(tmpAutoTargets[i]);
+                try
+                {
+                    TrySpendChargeFor(tmpAutoTargets[i]);
+                }
+                catch (System.Exception e)
+                {
+                    RescueUtility.WarnPawn(tmpAutoTargets[i], e);
+                }
             }
 
             tmpAutoTargets.Clear();
@@ -199,6 +240,17 @@ namespace RescueStatue
                 icon = mode == RescueMode.Auto ? RescueStatueTex.ModeAuto : RescueStatueTex.ModeManual,
                 action = () => mode = mode == RescueMode.Auto ? RescueMode.Manual : RescueMode.Auto,
             };
+
+            if (mode == RescueMode.Auto)
+            {
+                yield return new Command_AutoThreshold
+                {
+                    defaultLabel = "RescueStatue_Command_AutoThreshold".Translate(AutoThresholdPercent + "%"),
+                    defaultDesc = "RescueStatue_Command_AutoThresholdDesc".Translate(),
+                    icon = RescueStatueTex.AutoThreshold,
+                    action = () => Find.WindowStack.Add(new Dialog_AutoThreshold(this)),
+                };
+            }
 
             if (mode == RescueMode.Manual)
             {
@@ -278,6 +330,16 @@ namespace RescueStatue
 
             if (Prefs.DevMode)
             {
+                if (pendingStage != -1 && MaterialsDelivered)
+                {
+                    yield return new Command_Action
+                    {
+                        defaultLabel = "DEV: finish upgrade work",
+                        defaultDesc = "DEV: Does all the work left on the upgrade, so it is installed now.",
+                        action = () => DoUpgradeWork(UpgradeWorkLeft),
+                    };
+                }
+
                 yield return new Command_Action
                 {
                     defaultLabel = "DEV: Refill / empty charges",
@@ -310,7 +372,15 @@ namespace RescueStatue
                 : "RescueStatue_Inspect_Cooldown".Translate(CooldownTicks.ToStringTicksToPeriod()).ToString());
             lines.Add("RescueStatue_Inspect_Mode".Translate(ModeLabel(mode)).ToString());
             RescueStatueStage pending = PendingStageDef;
-            if (pending != null)
+            if (pending != null && MaterialsDelivered)
+            {
+                // Work line: the name is capitalised by hand for the same reason as below.
+                int percent = Mathf.Clamp(Mathf.FloorToInt(100f * upgradeWorkDone / System.Math.Max(1f, pending.upgradeWork)), 0, 100);
+                lines.Add("RescueStatue_Inspect_UpgradeWork".Translate().ToString()
+                    .Replace("{0}", pending.labelKey.Translate().ToString().CapitalizeFirst())
+                    .Replace("{1}", percent.ToString()));
+            }
+            else if (pending != null)
             {
                 // Filled in by hand: the formatted Translate(args) overload capitalises the first letter
                 // after a colon, which would turn the contract's "still needs" into "Still needs".
@@ -328,16 +398,17 @@ namespace RescueStatue
 
         public override void TickRare()
         {
-            base.TickRare();
-            if (!Spawned)
+            // Our own work first, so an exception thrown by another mod's comp in base.TickRare()
+            // can't stop it.
+            if (Spawned)
             {
-                // Packed up (held by a MinifiedThing): no recharge, no upgrade work (research R3).
-                return;
+                // (Packed up, held by a MinifiedThing: no recharge, no upgrade work, research R3.)
+                TryInstallUpgrade();
+                TickRecharge();
+                DoAutoCheck();
             }
 
-            TryInstallUpgrade();
-            TickRecharge();
-            DoAutoCheck();
+            base.TickRare();
         }
 
         /// <summary>
@@ -415,6 +486,58 @@ namespace RescueStatue
 
             DropDeliveredMaterials();
             pendingStage = -1;
+            upgradeWorkDone = 0f;
+        }
+
+        /// <summary>Raw work done on the pending upgrade (0 if none is pending).</summary>
+        public float UpgradeWorkDone => upgradeWorkDone;
+
+        /// <summary>True when an upgrade is pending and every cost line is fully delivered.</summary>
+        public bool MaterialsDelivered
+        {
+            get
+            {
+                RescueStatueStage pending = PendingStageDef;
+                if (pending?.upgradeCost == null)
+                {
+                    return false;
+                }
+
+                foreach (ThingDefCountClass cost in pending.upgradeCost)
+                {
+                    if (StillNeeded(cost.thingDef) > 0)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        /// <summary>Raw work still to do on the pending upgrade (0 if none is pending).</summary>
+        public float UpgradeWorkLeft
+        {
+            get
+            {
+                RescueStatueStage pending = PendingStageDef;
+                return pending == null ? 0f : Mathf.Max(0f, pending.upgradeWork - upgradeWorkDone);
+            }
+        }
+
+        /// <summary>
+        /// Adds raw upgrade work. Counts only once every material is delivered; installs the upgrade
+        /// when the work is done.
+        /// </summary>
+        public void DoUpgradeWork(float amount)
+        {
+            if (amount <= 0f || PendingStageDef == null || !MaterialsDelivered)
+            {
+                return;
+            }
+
+            upgradeWorkDone += amount;
+            TryInstallUpgrade();
         }
 
         /// <summary>The stage table row of the pending upgrade, or null if none is pending.</summary>
@@ -528,12 +651,9 @@ namespace RescueStatue
                 return false;
             }
 
-            foreach (ThingDefCountClass cost in pending.upgradeCost)
+            if (!MaterialsDelivered || upgradeWorkDone < pending.upgradeWork)
             {
-                if (StillNeeded(cost.thingDef) > 0)
-                {
-                    return false;
-                }
+                return false;
             }
 
             // Use up exactly the cost; anything extra goes next to the statue.
@@ -571,6 +691,7 @@ namespace RescueStatue
             DropDeliveredMaterials();
             stage = pendingStage;
             pendingStage = -1;
+            upgradeWorkDone = 0f;
             charges = Mathf.Min(charges + 1, MaxCharges);
             if (charges >= MaxCharges)
             {
@@ -628,6 +749,54 @@ namespace RescueStatue
                 }
 
                 return stageGraphics[index];
+            }
+        }
+
+        // ---------------------------------------------------------------------------------
+        // Charge wisps (FR-030): drawing only
+        // ---------------------------------------------------------------------------------
+
+        /// <summary>Size of a wisp in world cells, before the flicker.</summary>
+        private const float WispSize = 0.5f;
+
+        /// <summary>
+        /// The spots a wisp is drawn at right now (see <see cref="WispSpots"/>): one per ready charge,
+        /// none when the statue is not on a map (packed up, in a caravan). The drawing loops over this.
+        /// </summary>
+        public IReadOnlyList<int> WispSpotIndices => Spawned ? WispSpots.SpotsFor(charges) : System.Array.Empty<int>();
+
+        /// <summary>
+        /// Real-time drawing: only the wisps. The def uses MapMeshAndRealTime, and the statue's own
+        /// picture is already printed into the map mesh (Print uses the Graphic property above), so
+        /// calling base.DrawAt would draw it a second time.
+        /// </summary>
+        protected override void DrawAt(Vector3 drawLoc, bool flip = false)
+        {
+            DrawWisps(drawLoc);
+        }
+
+        private void DrawWisps(Vector3 drawLoc)
+        {
+            IReadOnlyList<int> spots = WispSpotIndices;
+            if (spots.Count == 0)
+            {
+                return;
+            }
+
+            Vector2 drawSize = def.graphicData?.drawSize ?? new Vector2(2.6f, 2.6f);
+            float y = AltitudeLayer.BuildingOnTop.AltitudeFor();
+            float time = Time.time;
+            for (int i = 0; i < spots.Count; i++)
+            {
+                int spot = spots[i];
+                Vector2 offset = WispSpots.OffsetOf(spot);
+
+                // A slow size change, a different phase and speed for each spot.
+                float wave = Mathf.Sin((time * (1.7f + 0.23f * spot)) + (spot * 1.9f));
+                float scale = WispSize * (1f + 0.10f * wave);
+                var pos = new Vector3(drawLoc.x + (offset.x * drawSize.x), y, drawLoc.z + (offset.y * drawSize.y));
+                var matrix = Matrix4x4.TRS(pos, Quaternion.identity, new Vector3(scale, 1f, scale));
+                Graphics.DrawMesh(MeshPool.plane10, matrix, RescueStatueTex.Wisp, 0);
             }
         }
 
@@ -707,6 +876,8 @@ namespace RescueStatue
                 rescueSlaves = true;
                 rescueAnimals = true;
                 pendingStage = -1;
+                upgradeWorkDone = 0f;
+                autoThreshold = -1f;
                 initialized = true;
             }
 
@@ -743,6 +914,8 @@ namespace RescueStatue
             Scribe_Values.Look(ref rescueSlaves, "rescueSlaves", true);
             Scribe_Values.Look(ref rescueAnimals, "rescueAnimals", true);
             Scribe_Values.Look(ref pendingStage, "pendingStage", -1);
+            Scribe_Values.Look(ref autoThreshold, "autoThreshold", -1f);
+            Scribe_Values.Look(ref upgradeWorkDone, "upgradeWorkDone", 0f);
             Scribe_Deep.Look(ref innerContainer, "innerContainer", this);
             Scribe_Values.Look(ref initialized, "initialized", false);
 
@@ -763,6 +936,13 @@ namespace RescueStatue
             RescueStatueExtension ext = Ext;
             stage = ClampStage(stage, ext);
 
+            // Unset (a save from before the setting existed) stays unset and reads as the def default;
+            // anything else is brought into the def's limits.
+            if (autoThreshold >= 0f)
+            {
+                autoThreshold = Mathf.Clamp(autoThreshold, AutoThresholdMin, AutoThresholdMax);
+            }
+
             int max = MaxCharges;
             if (charges < 0)
             {
@@ -782,6 +962,11 @@ namespace RescueStatue
             {
                 // Delivered materials, if any, are dropped on the next spawn.
                 pendingStage = -1;
+            }
+
+            if (pendingStage == -1 || upgradeWorkDone < 0f)
+            {
+                upgradeWorkDone = 0f;
             }
         }
 
