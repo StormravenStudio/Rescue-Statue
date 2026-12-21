@@ -80,6 +80,79 @@ namespace RescueStatue.Steps
         }
 
         // ====================================================================================
+        // What the bill asks for (playtest regression: 5000 silver instead of 500)
+        // ====================================================================================
+
+        [Then("the rescue statue bill needs {int} {string} to be gathered")]
+        public Task BillNeedsGathered(PickleContext ctx, int amount, string defName)
+        {
+            return OnMain(() =>
+            {
+                ThingDef thing = RequireThingDef(ctx, defName);
+                RecipeDef bill = TheBill(ctx, RequireStatueDef(ctx));
+                IngredientCount ing = IngredientAllowing(ctx, bill, thing);
+                int actual = ing.CountRequiredOfFor(thing, bill);
+                ctx.Assert(actual == amount,
+                    $"expected the bill {bill.defName} to need {amount} {thing.defName} to be gathered; it needs {actual}");
+            });
+        }
+
+        [Then("the rescue statue bill counts its ingredients per item")]
+        public Task BillCountsPerItem(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                ThingDef statue = RequireStatueDef(ctx);
+                List<RecipeDef> bills = DefDatabase<RecipeDef>.AllDefsListForReading.Where(r => r.ProducedThingDef == statue).ToList();
+                ctx.Assert(bills.Count > 0, $"expected a recipe that makes {statue.defName}; found none");
+                List<RecipeDef> wrong = bills.Where(r => !(r.IngredientValueGetter is IngredientValueGetter_PerItem)).ToList();
+                ctx.Assert(wrong.Count == 0,
+                    "expected every bill that makes the statue to count ingredients per item (IngredientValueGetter_PerItem); these don't: "
+                    + string.Join(", ", wrong.Select(r => $"{r.defName} ({r.IngredientValueGetter?.GetType().Name ?? "null"})")));
+            });
+        }
+
+        [Then("the rescue statue bill shows {int} {string} as the amount needed")]
+        public Task BillShowsAmount(PickleContext ctx, int amount, string defName)
+        {
+            return OnMain(() =>
+            {
+                ThingDef thing = RequireThingDef(ctx, defName);
+                RecipeDef bill = TheBill(ctx, RequireStatueDef(ctx));
+                IngredientCount ing = IngredientAllowing(ctx, bill, thing);
+                string text = bill.IngredientValueGetter.BillRequirementsDescription(bill, ing);
+                ctx.Assert(ShowsAmount(text, amount),
+                    $"expected the bill {bill.defName} to show \"{amount}x\" for {thing.defName}; it shows \"{text}\"");
+            });
+        }
+
+        [Then("the rescue statue bill does not show {int} {string} anywhere in its ingredients")]
+        public Task BillDoesNotShowAmount(PickleContext ctx, int amount, string defName)
+        {
+            return OnMain(() =>
+            {
+                ThingDef thing = RequireThingDef(ctx, defName);
+                RecipeDef bill = TheBill(ctx, RequireStatueDef(ctx));
+                List<string> texts = (bill.ingredients ?? new List<IngredientCount>())
+                    .Select(i => bill.IngredientValueGetter.BillRequirementsDescription(bill, i)).ToList();
+                List<string> bad = texts.Where(t => ShowsAmount(t, amount)).ToList();
+                ctx.Assert(bad.Count == 0,
+                    $"expected the bill {bill.defName} not to show \"{amount}x\" for {thing.defName}; its ingredients show: {string.Join(" | ", texts)}");
+            });
+        }
+
+        private static bool ShowsAmount(string text, int amount)
+            => text != null && System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{amount}x\b");
+
+        /// <summary>The bill's ingredient whose filter allows the thing; none is a test failure.</summary>
+        private static IngredientCount IngredientAllowing(PickleContext ctx, RecipeDef bill, ThingDef thing)
+        {
+            IngredientCount ing = (bill.ingredients ?? new List<IngredientCount>()).FirstOrDefault(i => i.filter != null && i.filter.Allows(thing));
+            ctx.Assert(ing != null, $"expected an ingredient of the bill {bill.defName} to allow {thing.defName}; none does");
+            return ing;
+        }
+
+        // ====================================================================================
         // Cost and material
         // ====================================================================================
 
