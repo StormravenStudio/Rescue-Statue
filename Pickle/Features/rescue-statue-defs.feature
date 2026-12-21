@@ -34,6 +34,28 @@ Feature: Rescue Statue - building rules and stage table (no save needed)
   Scenario: US4-2 - the bill needs Artistic 7
     Then the rescue statue bill needs Artistic 7
 
+  # ---------------------------------------------------------------------------------------------
+  # Regression (playtest bug): the bill asked for 5000 silver. The statue's costList says 500 Silver,
+  # but the implied RecipeDef counted ingredients by volume, and silver (smallVolume, 0.1 per unit)
+  # turned 500 into 5000. The fix gives every bill that makes the statue the flat ingredient value
+  # getter, so each ingredient counts per item. These check what the bill really asks colonists to
+  # gather (CountRequiredOfFor) and what the bill list shows, not only the ThingDef's costList.
+  # Filter: -Filter "@bill-cost"
+  # ---------------------------------------------------------------------------------------------
+  @us4 @bill-cost @no-fixture
+  Scenario: US4-1 - the bill needs exactly 500 silver, 50 jade and 500 stone blocks to be gathered, not 5000 silver
+    Then the rescue statue bill needs 500 "Silver" to be gathered
+    And the rescue statue bill needs 50 "Jade" to be gathered
+    And the rescue statue bill needs 500 "BlocksGranite" to be gathered
+    And the rescue statue bill needs 500 "BlocksMarble" to be gathered
+    And the rescue statue bill counts its ingredients per item
+
+  @us4 @bill-cost @no-fixture
+  Scenario: US4-1 - the bill list shows 500 silver, not 5000
+    Then the rescue statue bill shows 500 "Silver" as the amount needed
+    And the rescue statue bill shows 50 "Jade" as the amount needed
+    And the rescue statue bill does not show 5000 "Silver" anywhere in its ingredients
+
   @us4 @no-fixture
   Scenario: the statue is 2 by 2, like a large sculpture
     Then the rescue statue is 2 by 2
