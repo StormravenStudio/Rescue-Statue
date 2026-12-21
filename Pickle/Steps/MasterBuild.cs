@@ -90,20 +90,37 @@ namespace RescueStatue.Steps
             await OnMain(() =>
             {
                 LongEventHandler.QueueLongEvent(SetUpTestGame, "GeneratingMap", false, null);
+                Log.Message($"{LogPrefix}building the master: QueueLongEvent returned: {DescribeGameState()}");
             });
 
             // 3. Wait until the game is playing on a map, with nothing loading.
-            bool playing = await PollUntil(ctx, () =>
+            // A plain timer thread logs too, without OnMain: tells a frozen main thread from unanswered posts.
+            Stopwatch genClock = Stopwatch.StartNew();
+            int lastPollLogged = 0;
+            bool playing;
+            using (var timer = new System.Threading.Timer(_ =>
+                Log.Message($"{LogPrefix}(timer thread) {genClock.Elapsed.TotalSeconds:F0} s since the test game setup was queued"),
+                null, 10000, 10000))
             {
-                if (generationError != null)
+                playing = await PollUntil(ctx, () =>
                 {
-                    return true;
-                }
+                    if (generationError != null)
+                    {
+                        return true;
+                    }
 
-                return Current.ProgramState == ProgramState.Playing
-                    && Find.CurrentMap != null
-                    && !LongEventHandler.AnyEventNowOrWaiting;
-            }, GenerationTimeoutSeconds, framesBetween: 10);
+                    int slot = (int)(genClock.Elapsed.TotalSeconds / 10);
+                    if (slot > lastPollLogged)
+                    {
+                        lastPollLogged = slot;
+                        Log.Message($"{LogPrefix}building the master: poll at {slot * 10} s waiting for the test game: {DescribeGameState()}");
+                    }
+
+                    return Current.ProgramState == ProgramState.Playing
+                        && Find.CurrentMap != null
+                        && !LongEventHandler.AnyEventNowOrWaiting;
+                }, GenerationTimeoutSeconds, framesBetween: 10);
+            }
 
             ctx.Require(generationError == null, "building the master: setting up the test game failed: " + generationError);
             ctx.Require(playing, "building the master: the test game did not start in time: " + await OnMain(DescribeGameState));
@@ -245,13 +262,17 @@ namespace RescueStatue.Steps
         {
             try
             {
+                Stopwatch sw = Stopwatch.StartNew();
+                void Step(string what) => Log.Message($"{LogPrefix}SetUpTestGame: {what} (+{sw.ElapsedMilliseconds} ms)");
+                Step("entered");
                 Rand.PushState(MasterMap.WorldSeed);
                 try
                 {
-                    SetupForQuickTestPlayWithSeed(MasterMap.WorldSeedString);
+                    SetupForQuickTestPlayWithSeed(MasterMap.WorldSeedString, Step);
                     Find.GameInitData.mapSize = MasterMap.MapSize;
                     Find.GameInitData.startingSeason = Season.Summer;
                     PlanetTile tile = FindTestTile();
+                    Step($"tile search done, tile {(tile.Valid ? tile.ToString() : "none found")}");
                     if (tile.Valid)
                     {
                         Find.GameInitData.startingTile = tile;
@@ -262,7 +283,9 @@ namespace RescueStatue.Steps
                     Rand.PopState();
                 }
 
+                Step("calling InitGameStart");
                 PageUtility.InitGameStart();
+                Step("InitGameStart returned");
             }
             catch (Exception ex)
             {
@@ -279,7 +302,7 @@ namespace RescueStatue.Steps
         /// population and landmark density all value 3, default factions, no pollution. The starting
         /// tile and map size it picks are overridden by the caller.
         /// </summary>
-        private static void SetupForQuickTestPlayWithSeed(string seedString)
+        private static void SetupForQuickTestPlayWithSeed(string seedString, Action<string> step)
         {
             Current.ProgramState = ProgramState.Entry;
             Game.ClearCaches();
@@ -288,11 +311,14 @@ namespace RescueStatue.Steps
             Current.Game.Scenario = ScenarioDefOf.Crashlanded.scenario;
             Find.Scenario.PreConfigure();
             Current.Game.storyteller = new Storyteller(StorytellerDefOf.Cassandra, DifficultyDefOf.Rough);
+            step("Game created");
             Current.Game.World = WorldGenerator.GenerateWorld(0.3f, seedString,
                 (OverallRainfall)3, (OverallTemperature)3, (OverallPopulation)3, (LandmarkDensity)3, null, 0f);
+            step($"world generated, seed \"{Find.World.info.seedString}\"");
             Find.GameInitData.ChooseRandomStartingTile();
             Find.GameInitData.mapSize = 250;
             Find.Scenario.PostIdeoChosen();
+            step("random starting tile chosen, scenario configured");
         }
 
         /// <summary>The first flat or gently hilly temperate forest tile a colony can be founded on,
