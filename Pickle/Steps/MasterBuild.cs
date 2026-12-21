@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using RimWorks.Pickle;
@@ -28,7 +29,7 @@ namespace RescueStatue.Steps
     /// </summary>
     internal static class MasterBuild
     {
-        private const double MenuTimeoutSeconds = 120;
+        private const double MenuTimeoutSeconds = 60;
         private const double GenerationTimeoutSeconds = 270;
 
         /// <summary>Set by the queued long event if the quick-test setup throws.</summary>
@@ -52,15 +53,36 @@ namespace RescueStatue.Steps
         public static async Task<BuildResult> BuildMap(PickleContext ctx)
         {
             // 1. Leave any running game for the main menu, and wait until nothing is loading.
-            bool inGame = await OnMain(() => Current.ProgramState != ProgramState.Entry || Current.Game != null);
+            bool inGame = await OnMain(() =>
+            {
+                bool result = Current.ProgramState != ProgramState.Entry || Current.Game != null;
+                Log.Message($"{LogPrefix}building the master: before leaving for the main menu (inGame {result}): {DescribeGameState()}");
+                return result;
+            });
             if (inGame)
             {
                 await OnMain(() => GenScene.GoToMainMenu());
+                await OnMain(() => Log.Message($"{LogPrefix}building the master: after GoToMainMenu: {DescribeGameState()}"));
             }
 
+            Stopwatch menuClock = Stopwatch.StartNew();
+            int lastLogged = 0;
             bool atMenu = await PollUntil(ctx, () =>
-                Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.AnyEventNowOrWaiting,
-                MenuTimeoutSeconds);
+            {
+                if (Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.AnyEventNowOrWaiting)
+                {
+                    return true;
+                }
+
+                int slot = (int)(menuClock.Elapsed.TotalSeconds / 10);
+                if (slot > lastLogged)
+                {
+                    lastLogged = slot;
+                    Log.Message($"{LogPrefix}building the master: still waiting for the main menu after {slot * 10} s: {DescribeGameState()}");
+                }
+
+                return false;
+            }, MenuTimeoutSeconds);
             ctx.Require(atMenu, "building the master: the game did not get back to the main menu in time: " + await OnMain(DescribeGameState));
 
             // 2. Queue the quick-test setup and the game start, as the dev "quick test" button does.
@@ -533,9 +555,70 @@ namespace RescueStatue.Steps
         /// <summary>Main thread.</summary>
         public static string DescribeGameState()
         {
-            return $"program state {Current.ProgramState}, game {(Current.Game == null ? "none" : "exists")}, "
+            string map;
+            try
+            {
+                map = Current.Game != null && Find.CurrentMap != null ? Find.CurrentMap.Size.ToString() : "none";
+            }
+            catch (Exception ex)
+            {
+                map = "unreadable (" + ex.GetType().Name + ")";
+            }
+
+            return $"program state {Current.ProgramState}, "
+                + $"game {(Current.Game == null ? "none" : "exists, type " + Current.Game.GetType().FullName)}, "
                 + $"long event running or waiting {LongEventHandler.AnyEventNowOrWaiting}, "
-                + $"current map {(Current.Game != null && Find.CurrentMap != null ? Find.CurrentMap.Size.ToString() : "none")}";
+                + $"should wait for event {LongEventHandler.ShouldWaitForEvent}, "
+                + $"{DescribeLongEvents()}, "
+                + $"windows [{DescribeWindows()}], "
+                + $"current map {map}";
+        }
+
+        /// <summary>Main thread. The current long event's text and the queue length, read by
+        /// reflection from LongEventHandler's private fields. Never throws.</summary>
+        private static string DescribeLongEvents()
+        {
+            try
+            {
+                const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                Type handler = typeof(LongEventHandler);
+                object current = handler.GetField("currentEvent", Flags)?.GetValue(null);
+                string currentText = "none";
+                if (current != null)
+                {
+                    const System.Reflection.BindingFlags Inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                    Type t = current.GetType();
+                    object key = t.GetField("eventTextKey", Inst)?.GetValue(current);
+                    object text = t.GetField("eventText", Inst)?.GetValue(current);
+                    object toil = t.GetField("levelToLoad", Inst)?.GetValue(current);
+                    currentText = $"key \"{key}\", text \"{text}\", level \"{toil}\"";
+                }
+
+                int queued = -1;
+                if (handler.GetField("eventQueue", Flags)?.GetValue(null) is System.Collections.ICollection queue)
+                {
+                    queued = queue.Count;
+                }
+
+                return $"current long event {currentText}, queued long events {queued}";
+            }
+            catch (Exception ex)
+            {
+                return "long event details unavailable (" + ex.GetType().Name + ")";
+            }
+        }
+
+        /// <summary>Main thread. The window types on the window stack. Never throws.</summary>
+        private static string DescribeWindows()
+        {
+            try
+            {
+                return string.Join(", ", Find.WindowStack.Windows.Select(w => w.GetType().Name));
+            }
+            catch (Exception ex)
+            {
+                return "unavailable (" + ex.GetType().Name + ")";
+            }
         }
     }
 
