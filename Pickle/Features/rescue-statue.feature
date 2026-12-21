@@ -661,6 +661,55 @@ Feature: Rescue Statue
     Then the packed-up statue can't be sold to the "orbital" trader
     And the packed-up statue can't be sold to the "caravan" trader
 
+  # ---- C4 regression: other mods that make the statue sellable (found in a playtest: a modded
+  # black-market orbital trader bought a packed-up statue). We can't load that mod, so each
+  # mechanism is simulated. Each step below sets the simulation up, runs the same "can't be
+  # sold" check as above (including the Steel control), and removes the simulation in a finally
+  # block, so a failing scenario can't leave the def or the patch behind for the next one.
+  # Filter: -Filter "@c4" (or "@c4-compat" for just these).
+
+  # Mechanism 1: another mod sets the statue def's tradeability to All while a trade runs.
+  @us4 @c4 @c4-compat @master-save
+  Scenario: FR-029 - another mod sets the statue's tradeability to All: the installed statue still can't be sold
+    Then with another mod forcing the statue's tradeability to "All", the statue can't be sold to the "orbital" trader
+    And with another mod forcing the statue's tradeability to "All", the statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @c4-compat @master-save
+  Scenario: FR-029 - another mod sets the statue's tradeability to All: the packed-up statue still can't be sold
+    Given the statue is packed up
+    Then with another mod forcing the statue's tradeability to "All", the packed-up statue can't be sold to the "orbital" trader
+    And with another mod forcing the statue's tradeability to "All", the packed-up statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @c4-compat @edge @master-save
+  Scenario: FR-029 - another mod sets the statue's tradeability to All: a packed-up jade statue still can't be sold
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    And the statue is packed up
+    Then with another mod forcing the statue's tradeability to "All", the packed-up statue can't be sold to the "orbital" trader
+    And with another mod forcing the statue's tradeability to "All", the packed-up statue can't be sold to the "caravan" trader
+
+  # Mechanism 2: another mod's postfix on TradeUtility.PlayerSellableNow forces true.
+  @us4 @c4 @c4-compat @master-save
+  Scenario: FR-029 - another mod's PlayerSellableNow postfix says yes to everything: the installed statue still can't be sold
+    Then with another mod's postfix forcing PlayerSellableNow to true, the statue can't be sold to the "orbital" trader
+    And with another mod's postfix forcing PlayerSellableNow to true, the statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @c4-compat @master-save
+  Scenario: FR-029 - another mod's PlayerSellableNow postfix says yes to everything: the packed-up statue still can't be sold
+    Given the statue is packed up
+    Then with another mod's postfix forcing PlayerSellableNow to true, the packed-up statue can't be sold to the "orbital" trader
+    And with another mod's postfix forcing PlayerSellableNow to true, the packed-up statue can't be sold to the "caravan" trader
+
+  @us4 @c4 @c4-compat @edge @master-save
+  Scenario: FR-029 - another mod's PlayerSellableNow postfix says yes to everything: a packed-up jade statue still can't be sold
+    Given the statue has been upgraded to "silver"
+    And the statue has been upgraded to "gold"
+    And the statue has been upgraded to "jade"
+    And the statue is packed up
+    Then with another mod's postfix forcing PlayerSellableNow to true, the packed-up statue can't be sold to the "orbital" trader
+    And with another mod's postfix forcing PlayerSellableNow to true, the packed-up statue can't be sold to the "caravan" trader
+
   # The point of the change: the value stays (the statue still counts toward colony wealth).
   @us4 @c4 @edge @master-save
   Scenario: FR-029 - the installed statue still has its market value and still counts toward the map's building wealth
@@ -680,6 +729,10 @@ Feature: Rescue Statue
   @us4 @c4 @slow @timeout:600 @master-save
   Scenario: US4-7 - FR-029 - generating the stock of every trader kind 20 times never produces a rescue statue
     Then generating the stock of every trader kind 20 times never produces a rescue statue
+
+  @us4 @c4 @master-save
+  Scenario: US4-7 - FR-029 - a generated orbital trade ship never stocks a rescue statue
+    Then no orbital trade ship's generated stock contains a rescue statue
 
   # ---------------------------------------------------------------------------------------------
   # C1 (FR-030): one blue wisp per ready charge, drawn over the statue at the branch tips.

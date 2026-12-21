@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using RimWorks.Pickle;
@@ -19,9 +20,14 @@ namespace RescueStatue.Steps
     /// feature uses them since the master test save; the code runs here in one go instead.
     ///
     /// The new game uses the game's own dev "quick test" path (Root_Play.SetupForQuickTestPlay, then
-    /// PageUtility.InitGameStart), queued as a long event from the main menu, with a fixed random seed,
+    /// PageUtility.InitGameStart), run directly on the main thread at the main menu, with a fixed random seed,
     /// a temperate forest tile, summer, and a 200 by 200 map. Once it is playing, the storyteller's
     /// incident makers are removed, the game is paused and stays paused.
+    ///
+    /// The setup is deliberately not queued as a synchronous long event: since the Pickle update of
+    /// 2026-12-20 (fast mode) the loading screen is no longer drawn, and a synchronous long event
+    /// only runs its action once its screen has been drawn, so it would sit there forever.
+    /// InitGameStart queues its own asynchronous scene-load event, which needs no drawing.
     ///
     /// Threading: every method that touches the game is either main-thread only (says so) or does
     /// all its game access inside OnMain.
@@ -31,7 +37,7 @@ namespace RescueStatue.Steps
         private const double MenuTimeoutSeconds = 120;
         private const double GenerationTimeoutSeconds = 270;
 
-        /// <summary>Set by the queued long event if the quick-test setup throws.</summary>
+        /// <summary>Set by SetUpTestGame if the quick-test setup throws.</summary>
         private static volatile string generationError;
 
         public static CellRect PenRect => CellRect.FromLimits(new IntVec3(MasterMap.PenMinX, 0, MasterMap.PenMinZ), new IntVec3(MasterMap.PenMaxX, 0, MasterMap.PenMaxZ));
@@ -63,25 +69,18 @@ namespace RescueStatue.Steps
                 MenuTimeoutSeconds);
             ctx.Require(atMenu, "building the master: the game did not get back to the main menu in time: " + await OnMain(DescribeGameState));
 
-            // 2. Queue the quick-test setup and the game start, as the dev "quick test" button does.
+            // 2. Run the quick-test setup directly on the main thread (not as a long event, see the
+            // class comment); InitGameStart queues the game's own asynchronous scene load.
             generationError = null;
-            await OnMain(() =>
-            {
-                LongEventHandler.QueueLongEvent(SetUpTestGame, "GeneratingMap", false, null);
-            });
+            await OnMain(SetUpTestGame);
 
             // 3. Wait until the game is playing on a map, with nothing loading.
             bool playing = await PollUntil(ctx, () =>
-            {
-                if (generationError != null)
-                {
-                    return true;
-                }
-
-                return Current.ProgramState == ProgramState.Playing
+                generationError != null
+                || (Current.ProgramState == ProgramState.Playing
                     && Find.CurrentMap != null
-                    && !LongEventHandler.AnyEventNowOrWaiting;
-            }, GenerationTimeoutSeconds, framesBetween: 10);
+                    && !LongEventHandler.AnyEventNowOrWaiting),
+                GenerationTimeoutSeconds, framesBetween: 10);
 
             ctx.Require(generationError == null, "building the master: setting up the test game failed: " + generationError);
             ctx.Require(playing, "building the master: the test game did not start in time: " + await OnMain(DescribeGameState));
@@ -218,7 +217,7 @@ namespace RescueStatue.Steps
             return cls.Contains("DropPod") || cls.Contains("ActiveTransporter");
         }
 
-        /// <summary>Runs inside a long event on the main thread, at the main menu.</summary>
+        /// <summary>Runs directly on the main thread, at the main menu. Never throws: a failure is stored in generationError.</summary>
         private static void SetUpTestGame()
         {
             try
@@ -530,12 +529,23 @@ namespace RescueStatue.Steps
             }
         }
 
-        /// <summary>Main thread.</summary>
+        /// <summary>Main thread. A compact line for failure messages only.</summary>
         public static string DescribeGameState()
         {
-            return $"program state {Current.ProgramState}, game {(Current.Game == null ? "none" : "exists")}, "
+            string map;
+            try
+            {
+                map = Current.Game != null && Find.CurrentMap != null ? Find.CurrentMap.Size.ToString() : "none";
+            }
+            catch (Exception ex)
+            {
+                map = "unreadable (" + ex.GetType().Name + ")";
+            }
+
+            return $"program state {Current.ProgramState}, "
+                + $"game {(Current.Game == null ? "none" : "exists, type " + Current.Game.GetType().FullName)}, "
                 + $"long event running or waiting {LongEventHandler.AnyEventNowOrWaiting}, "
-                + $"current map {(Current.Game != null && Find.CurrentMap != null ? Find.CurrentMap.Size.ToString() : "none")}";
+                + $"current map {map}";
         }
     }
 
