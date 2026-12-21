@@ -730,6 +730,10 @@ Feature: Rescue Statue
   Scenario: US4-7 - FR-029 - generating the stock of every trader kind 20 times never produces a rescue statue
     Then generating the stock of every trader kind 20 times never produces a rescue statue
 
+  @us4 @c4 @master-save
+  Scenario: US4-7 - FR-029 - a generated orbital trade ship never stocks a rescue statue
+    Then no orbital trade ship's generated stock contains a rescue statue
+
   # ---------------------------------------------------------------------------------------------
   # C1 (FR-030): one blue wisp per ready charge, drawn over the statue at the branch tips.
   # Pixels are not tested. The tests ask the statue which spots it draws wisps at, through a

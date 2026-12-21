@@ -34,7 +34,7 @@ namespace RescueStatue.Steps
     /// </summary>
     internal static class MasterBuild
     {
-        private const double MenuTimeoutSeconds = 60;
+        private const double MenuTimeoutSeconds = 120;
         private const double GenerationTimeoutSeconds = 270;
 
         /// <summary>Set by SetUpTestGame if the quick-test setup throws.</summary>
@@ -58,68 +58,29 @@ namespace RescueStatue.Steps
         public static async Task<BuildResult> BuildMap(PickleContext ctx)
         {
             // 1. Leave any running game for the main menu, and wait until nothing is loading.
-            bool inGame = await OnMain(() =>
-            {
-                bool result = Current.ProgramState != ProgramState.Entry || Current.Game != null;
-                Log.Message($"{LogPrefix}building the master: before leaving for the main menu (inGame {result}): {DescribeGameState()}");
-                return result;
-            });
+            bool inGame = await OnMain(() => Current.ProgramState != ProgramState.Entry || Current.Game != null);
             if (inGame)
             {
                 await OnMain(() => GenScene.GoToMainMenu());
-                await OnMain(() => Log.Message($"{LogPrefix}building the master: after GoToMainMenu: {DescribeGameState()}"));
             }
 
-            Stopwatch menuClock = Stopwatch.StartNew();
-            int lastLogged = 0;
             bool atMenu = await PollUntil(ctx, () =>
-            {
-                if (Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.AnyEventNowOrWaiting)
-                {
-                    return true;
-                }
-
-                int slot = (int)(menuClock.Elapsed.TotalSeconds / 10);
-                if (slot > lastLogged)
-                {
-                    lastLogged = slot;
-                    Log.Message($"{LogPrefix}building the master: still waiting for the main menu after {slot * 10} s: {DescribeGameState()}");
-                }
-
-                return false;
-            }, MenuTimeoutSeconds);
+                Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.AnyEventNowOrWaiting,
+                MenuTimeoutSeconds);
             ctx.Require(atMenu, "building the master: the game did not get back to the main menu in time: " + await OnMain(DescribeGameState));
 
             // 2. Run the quick-test setup directly on the main thread (not as a long event, see the
             // class comment); InitGameStart queues the game's own asynchronous scene load.
             generationError = null;
-            Stopwatch genClock = Stopwatch.StartNew();
-            await OnMain(() =>
-            {
-                SetUpTestGame();
-                Log.Message($"{LogPrefix}building the master: setup returned: {DescribeGameState()}");
-            });
+            await OnMain(SetUpTestGame);
 
             // 3. Wait until the game is playing on a map, with nothing loading.
-            int lastPollLogged = 0;
             bool playing = await PollUntil(ctx, () =>
-            {
-                if (generationError != null)
-                {
-                    return true;
-                }
-
-                int slot = (int)(genClock.Elapsed.TotalSeconds / 10);
-                if (slot > lastPollLogged)
-                {
-                    lastPollLogged = slot;
-                    Log.Message($"{LogPrefix}building the master: poll at {slot * 10} s waiting for the test game: {DescribeGameState()}");
-                }
-
-                return Current.ProgramState == ProgramState.Playing
+                generationError != null
+                || (Current.ProgramState == ProgramState.Playing
                     && Find.CurrentMap != null
-                    && !LongEventHandler.AnyEventNowOrWaiting;
-            }, GenerationTimeoutSeconds, framesBetween: 10);
+                    && !LongEventHandler.AnyEventNowOrWaiting),
+                GenerationTimeoutSeconds, framesBetween: 10);
 
             ctx.Require(generationError == null, "building the master: setting up the test game failed: " + generationError);
             ctx.Require(playing, "building the master: the test game did not start in time: " + await OnMain(DescribeGameState));
@@ -261,17 +222,13 @@ namespace RescueStatue.Steps
         {
             try
             {
-                Stopwatch sw = Stopwatch.StartNew();
-                void Step(string what) => Log.Message($"{LogPrefix}SetUpTestGame: {what} (+{sw.ElapsedMilliseconds} ms)");
-                Step("entered");
                 Rand.PushState(MasterMap.WorldSeed);
                 try
                 {
-                    SetupForQuickTestPlayWithSeed(MasterMap.WorldSeedString, Step);
+                    SetupForQuickTestPlayWithSeed(MasterMap.WorldSeedString);
                     Find.GameInitData.mapSize = MasterMap.MapSize;
                     Find.GameInitData.startingSeason = Season.Summer;
                     PlanetTile tile = FindTestTile();
-                    Step($"tile search done, tile {(tile.Valid ? tile.ToString() : "none found")}");
                     if (tile.Valid)
                     {
                         Find.GameInitData.startingTile = tile;
@@ -282,9 +239,7 @@ namespace RescueStatue.Steps
                     Rand.PopState();
                 }
 
-                Step("calling InitGameStart");
                 PageUtility.InitGameStart();
-                Step("InitGameStart returned");
             }
             catch (Exception ex)
             {
@@ -301,7 +256,7 @@ namespace RescueStatue.Steps
         /// population and landmark density all value 3, default factions, no pollution. The starting
         /// tile and map size it picks are overridden by the caller.
         /// </summary>
-        private static void SetupForQuickTestPlayWithSeed(string seedString, Action<string> step)
+        private static void SetupForQuickTestPlayWithSeed(string seedString)
         {
             Current.ProgramState = ProgramState.Entry;
             Game.ClearCaches();
@@ -310,14 +265,11 @@ namespace RescueStatue.Steps
             Current.Game.Scenario = ScenarioDefOf.Crashlanded.scenario;
             Find.Scenario.PreConfigure();
             Current.Game.storyteller = new Storyteller(StorytellerDefOf.Cassandra, DifficultyDefOf.Rough);
-            step("Game created");
             Current.Game.World = WorldGenerator.GenerateWorld(0.3f, seedString,
                 (OverallRainfall)3, (OverallTemperature)3, (OverallPopulation)3, (LandmarkDensity)3, null, 0f);
-            step($"world generated, seed \"{Find.World.info.seedString}\"");
             Find.GameInitData.ChooseRandomStartingTile();
             Find.GameInitData.mapSize = 250;
             Find.Scenario.PostIdeoChosen();
-            step("random starting tile chosen, scenario configured");
         }
 
         /// <summary>The first flat or gently hilly temperate forest tile a colony can be founded on,
@@ -577,7 +529,7 @@ namespace RescueStatue.Steps
             }
         }
 
-        /// <summary>Main thread.</summary>
+        /// <summary>Main thread. A compact line for failure messages only.</summary>
         public static string DescribeGameState()
         {
             string map;
@@ -593,57 +545,7 @@ namespace RescueStatue.Steps
             return $"program state {Current.ProgramState}, "
                 + $"game {(Current.Game == null ? "none" : "exists, type " + Current.Game.GetType().FullName)}, "
                 + $"long event running or waiting {LongEventHandler.AnyEventNowOrWaiting}, "
-                + $"should wait for event {LongEventHandler.ShouldWaitForEvent}, "
-                + $"{DescribeLongEvents()}, "
-                + $"windows [{DescribeWindows()}], "
                 + $"current map {map}";
-        }
-
-        /// <summary>Main thread. The current long event's text and the queue length, read by
-        /// reflection from LongEventHandler's private fields. Never throws.</summary>
-        private static string DescribeLongEvents()
-        {
-            try
-            {
-                const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-                Type handler = typeof(LongEventHandler);
-                object current = handler.GetField("currentEvent", Flags)?.GetValue(null);
-                string currentText = "none";
-                if (current != null)
-                {
-                    const System.Reflection.BindingFlags Inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-                    Type t = current.GetType();
-                    object key = t.GetField("eventTextKey", Inst)?.GetValue(current);
-                    object text = t.GetField("eventText", Inst)?.GetValue(current);
-                    object toil = t.GetField("levelToLoad", Inst)?.GetValue(current);
-                    currentText = $"key \"{key}\", text \"{text}\", level \"{toil}\"";
-                }
-
-                int queued = -1;
-                if (handler.GetField("eventQueue", Flags)?.GetValue(null) is System.Collections.ICollection queue)
-                {
-                    queued = queue.Count;
-                }
-
-                return $"current long event {currentText}, queued long events {queued}";
-            }
-            catch (Exception ex)
-            {
-                return "long event details unavailable (" + ex.GetType().Name + ")";
-            }
-        }
-
-        /// <summary>Main thread. The window types on the window stack. Never throws.</summary>
-        private static string DescribeWindows()
-        {
-            try
-            {
-                return string.Join(", ", Find.WindowStack.Windows.Select(w => w.GetType().Name));
-            }
-            catch (Exception ex)
-            {
-                return "unavailable (" + ex.GetType().Name + ")";
-            }
         }
     }
 

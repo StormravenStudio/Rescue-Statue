@@ -345,5 +345,52 @@ namespace RescueStatue.Steps
                 ctx.Assert(failures.Count == 0, "expected no trader stock to include a rescue statue; " + string.Join("; ", failures.Distinct()));
             });
         }
+
+        [Then("no orbital trade ship's generated stock contains a rescue statue", TimeoutSeconds = 300)]
+        public Task ShipStockNeverHasStatue(PickleContext ctx)
+        {
+            return OnMain(() =>
+            {
+                RequireMap(ctx);
+                ThingDef statueDef = DefDatabase<ThingDef>.GetNamedSilentFail("RescueStatue");
+                ctx.Require(statueDef != null, "there is no ThingDef \"RescueStatue\"");
+
+                int ships = 0, skipped = 0;
+                var failures = new List<string>();
+                foreach (TraderKindDef kind in DefDatabase<TraderKindDef>.AllDefsListForReading.Where(k => k.orbital))
+                {
+                    for (int i = 0; i < 5; i++)
+                    {
+                        TradeShip ship = null;
+                        try
+                        {
+                            // The TradeShip constructor generates its stock (TradeShip.GenerateThings).
+                            ship = new TradeShip(kind);
+                            ships++;
+                            foreach (Thing t in ship.GetDirectlyHeldThings())
+                            {
+                                if (t != null && t.GetInnerIfMinified().def == statueDef)
+                                {
+                                    failures.Add($"{kind.defName}'s trade ship stocks a rescue statue");
+                                }
+                            }
+                        }
+                        catch (Exception)
+                        {
+                            skipped++;
+                            break;
+                        }
+                        finally
+                        {
+                            ship?.GetDirectlyHeldThings().ClearAndDestroyContents();
+                        }
+                    }
+                }
+
+                ctx.Attach("ship-stock-runs", $"{ships} trade ship(s) generated; {skipped} trader kind(s) skipped because they threw");
+                ctx.Require(ships > 0, "no trade ship could be generated, so this check would pass for nothing");
+                ctx.Assert(failures.Count == 0, "expected no trade ship stock to include a rescue statue; " + string.Join("; ", failures.Distinct()));
+            });
+        }
     }
 }

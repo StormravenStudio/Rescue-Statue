@@ -11,8 +11,8 @@ namespace RescueStatue
     // last word.
     internal static class TradePatchHelper
     {
-        internal const string TradeabilityModId = "gtgtc.tradeability";
-
+        // The other trade mod's packageId could not be confirmed, so the patches rely on
+        // Priority.Last alone (no HarmonyAfter).
         internal static bool IsStatue(Thing thing)
         {
             ThingDef def = thing?.GetInnerIfMinified()?.def;
@@ -25,7 +25,6 @@ namespace RescueStatue
     {
         [HarmonyPostfix]
         [HarmonyPriority(Priority.Last)]
-        [HarmonyAfter(TradePatchHelper.TradeabilityModId)]
         private static void Postfix(ThingDef __0, ref bool __result)
         {
             if (__0 != null && __0 == RescueStatueDefOf.RescueStatue)
@@ -40,7 +39,6 @@ namespace RescueStatue
     {
         [HarmonyPostfix]
         [HarmonyPriority(Priority.Last)]
-        [HarmonyAfter(TradePatchHelper.TradeabilityModId)]
         private static void Postfix(Thing __0, ref bool __result)
         {
             if (__result && TradePatchHelper.IsStatue(__0))
@@ -50,12 +48,13 @@ namespace RescueStatue
         }
     }
 
+    // Defensive safety net: with tradeability None no trader should stock the statue anyway. This
+    // only removes it if another mod's stock generation adds one to a trade ship.
     [HarmonyPatch(typeof(TradeShip), nameof(TradeShip.GenerateThings))]
     internal static class Patch_TradeShipGenerateThings
     {
         [HarmonyPostfix]
         [HarmonyPriority(Priority.Last)]
-        [HarmonyAfter(TradePatchHelper.TradeabilityModId)]
         private static void Postfix(TradeShip __instance)
         {
             ThingOwner stock = __instance.GetDirectlyHeldThings();
