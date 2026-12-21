@@ -147,7 +147,12 @@ namespace RescueStatue.Steps
         /// <summary>The bill's ingredient whose filter allows the thing; none is a test failure.</summary>
         private static IngredientCount IngredientAllowing(PickleContext ctx, RecipeDef bill, ThingDef thing)
         {
-            IngredientCount ing = (bill.ingredients ?? new List<IngredientCount>()).FirstOrDefault(i => i.filter != null && i.filter.Allows(thing));
+            List<IngredientCount> allowing = (bill.ingredients ?? new List<IngredientCount>())
+                .Where(i => i.filter != null && i.filter.Allows(thing)).ToList();
+            // Prefer the ingredient made for exactly this def over a broad one (stone stuff) that also allows it.
+            IngredientCount ing = allowing.FirstOrDefault(i => i.IsFixedIngredient && i.FixedIngredient == thing)
+                ?? allowing.FirstOrDefault(i => i.filter.AllowedDefCount == 1)
+                ?? allowing.FirstOrDefault();
             ctx.Assert(ing != null, $"expected an ingredient of the bill {bill.defName} to allow {thing.defName}; none does");
             return ing;
         }
